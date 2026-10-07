@@ -1556,6 +1556,135 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/alerts:
+    get:
+      tags: [alerts]
+      summary: every alert with its setting, and the quiet hours
+      operationId: listAlerts
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/alerts/quiet-hours:
+    put:
+      tags: [alerts]
+      summary: set the quiet hours shared by every push channel
+      operationId: putQuietHours
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/alerts/{id}:
+    put:
+      tags: [alerts]
+      summary: toggle an alert and set its threshold, channels and digest grouping
+      operationId: putAlert
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/alert-channels:
+    get:
+      tags: [alerts]
+      summary: configured channels; secrets are never returned, only which are set
+      operationId: listChannels
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/alert-channels/{name}:
+    put:
+      tags: [alerts]
+      summary: save a channel; secret options are sealed
+      operationId: putChannel
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [alerts]
+      summary: remove a channel
+      operationId: deleteChannel
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/alert-channels/{name}/test:
+    post:
+      tags: [alerts]
+      summary: send a test message through a channel
+      operationId: testChannel
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/inbox:
+    get:
+      tags: [alerts]
+      summary: the in-app alert inbox
+      operationId: getInbox
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/inbox/{id}/{action}:
+    post:
+      tags: [alerts]
+      summary: mark read, dismiss or snooze an inbox entry
+      operationId: inboxAction
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: action, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/insights:
+    get:
+      tags: [alerts]
+      summary: ranked insights, each with a why
+      operationId: getInsights
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/insights/{action}:
+    post:
+      tags: [alerts]
+      summary: dismiss or snooze an insight
+      operationId: insightAction
+      security: [{ session: [] }]
+      parameters: [{ name: action, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/health:
     get:
       tags: [health]

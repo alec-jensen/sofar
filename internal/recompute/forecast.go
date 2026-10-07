@@ -140,6 +140,7 @@ type Signal struct {
 	Kind   string // bill.missing, bill.ended_check, bill.price_change
 	On     civil.Date
 	Amount money.Cents
+	Was    money.Cents // for a price change: what the item was expected to cost
 }
 
 // Signals reports missing occurrences past the grace window, items with no
@@ -195,7 +196,7 @@ func (s *Service) Signals(ctx context.Context, q events.DBTX, today civil.Date) 
 				diff = -diff
 			}
 			if diff*10000 > it.Amount*money.Cents(it.ToleranceBP) {
-				out = append(out, Signal{ItemID: it.ID, Name: it.Name, Kind: "bill.price_change", Amount: lastAmount})
+				out = append(out, Signal{ItemID: it.ID, Name: it.Name, Kind: "bill.price_change", Amount: lastAmount, Was: it.Amount})
 			}
 		}
 	}

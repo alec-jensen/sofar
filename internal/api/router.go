@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"database/sql"
+	"github.com/alec-jensen/sofar/internal/alerts"
 	"net/http"
 	"time"
 
@@ -66,6 +67,7 @@ type Deps struct {
 	Reminders      *reminders.Service
 	Cash           *cashflow.Service
 	Health         *health.Service
+	Alerts         *alerts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
 	Ingest     *ingest.Service
@@ -187,6 +189,17 @@ func (s *server) routes() {
 
 	m.Handle("GET /api/v1/settings/notifications", s.protect(s.getNotifPrefs))
 	m.Handle("PUT /api/v1/settings/notifications", s.protect(s.idempotent(s.putNotifPrefs)))
+	m.Handle("GET /api/v1/alerts", s.protect(s.listAlerts))
+	m.Handle("PUT /api/v1/alerts/quiet-hours", s.protect(s.idempotent(s.putQuietHours)))
+	m.Handle("PUT /api/v1/alerts/{id}", s.protect(s.idempotent(s.putAlert)))
+	m.Handle("GET /api/v1/alert-channels", s.protect(s.listChannels))
+	m.Handle("PUT /api/v1/alert-channels/{name}", s.protect(s.idempotent(s.putChannel)))
+	m.Handle("DELETE /api/v1/alert-channels/{name}", s.protect(s.idempotent(s.deleteChannel)))
+	m.Handle("POST /api/v1/alert-channels/{name}/test", s.protect(s.testChannel))
+	m.Handle("GET /api/v1/inbox", s.protect(s.getInbox))
+	m.Handle("POST /api/v1/inbox/{id}/{action}", s.protect(s.idempotent(s.inboxAction)))
+	m.Handle("GET /api/v1/insights", s.protect(s.getInsights))
+	m.Handle("POST /api/v1/insights/{action}", s.protect(s.idempotent(s.insightAction)))
 	m.Handle("GET /api/v1/rules", s.protect(s.listRules))
 	m.Handle("POST /api/v1/rules", s.protect(s.idempotent(s.createRule)))
 	m.Handle("POST /api/v1/rules/preview", s.protect(s.previewRule))

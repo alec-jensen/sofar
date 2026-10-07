@@ -59,3 +59,13 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | receivable aging alerts | 14, 30 and 60 days (the payer's own lag when known) | S12a | |
 | receivable overdue | past the expected-by date, else 30 days | S12a | derived, never stored |
 | matching job | after every import or manual entry, and nightly at 03:45 home time | A7 | keyed per minute and per day |
+| alert quiet hours | 22:00 to 08:00 home time | S19.3 | holds every push channel, critical included |
+| non-critical push limit | 1 per 24 hours | S19.3 | the rest wait and ride with the next |
+| alerts on by default | auth failure, sync paused, overspend, projected shortfall, daily review reminder | S19.3 | all others off until the owner turns them on |
+| low balance | $50 per budget account | S19.3 | threshold per alert, editable |
+| large transaction | $500 or 3 times that merchant's median | S19.3 | |
+| unusual amount | 2.5 times that merchant's median, at least 3 earlier charges | S19.3 | |
+| stale data | 48 hours without a good sync | S19.3 | |
+| card utilization | 70% of the limit | S19.3 | |
+| insight weekly digest | Sunday from 17:00, once per ISO week | S19.3 | outside quiet hours |
+| insight thresholds | category 30% and $20 over the two-month average; pace 20% and $50; concentration 30% | S19.3 | |

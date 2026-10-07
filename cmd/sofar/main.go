@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/alec-jensen/sofar/internal/alerts"
 	"net/http"
 	"os"
 	"os/signal"
@@ -212,12 +213,21 @@ func serve(args []string) error {
 			return err
 		}
 		q.Register(reminders.Kind, reminders.Handler(deps.Reminders))
+		deps.Alerts.Push = func(ctx context.Context, p notify.Payload) error {
+			if !push.Configured() {
+				return nil
+			}
+			_, err := push.Send(ctx, p, 86400)
+			return err
+		}
+		q.Register(alerts.Kind, alerts.Handler(deps.Alerts))
 		q.Register(matching.RunKind, matching.Handler(deps.Matching, log))
 		q.Register(matching.NightlyKind, matching.Handler(deps.Matching, log))
 		sched := jobs.NewScheduler(db, log, cfg.HomeTZ)
 		sched.Add(categorize.NightlyPeriodic())
 		sched.Add(matching.NightlyPeriodic())
 		sched.Add(reminders.Periodic())
+		sched.Add(alerts.Periodic())
 		sched.Add(syncer.Periodic())
 		sched.Add(rollover.Periodic())
 		go q.Run(ctx, 5*time.Second)

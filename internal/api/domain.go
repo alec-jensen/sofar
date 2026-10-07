@@ -2,6 +2,7 @@ package api
 
 import (
 	"github.com/alec-jensen/sofar/internal/accounts"
+	"github.com/alec-jensen/sofar/internal/alerts"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
 	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
@@ -55,6 +56,10 @@ func WithDomain(d Deps) Deps {
 	d.Health.Now = d.Recompute.Now
 	d.Reminders = reminders.New(d.DB, d.Recompute, nil, d.Recompute.Home)
 	d.Reminders.Now = d.Recompute.Now
+	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
+	d.Alerts.Now = d.Recompute.Now
+	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,
+		Now: d.Recompute.Now, Home: d.Recompute.Home}).Load
 	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)
 	d.Ingest.Now = d.Recompute.Now
 	d.Ingest.OnChange = d.Matching.Enqueue
