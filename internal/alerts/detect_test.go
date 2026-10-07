@@ -390,3 +390,25 @@ func TestS19_3_InsightSavingsRateCreepAndAnomaly(t *testing.T) {
 		}
 	}
 }
+
+func TestS19_3_Alert_tax_estimate_due(t *testing.T) {
+	s := base()
+	s.TaxDue = []civil.Date{today.AddDays(5), today.AddDays(40), today.AddDays(-2)}
+	c := fires(t, "tax_estimate_due", s)
+	if !strings.Contains(c.Body, "not tax advice") {
+		t.Fatalf("informational only: %+v", c)
+	}
+	s.TaxDue = nil
+	quiet(t, "tax_estimate_due", s)
+}
+
+func TestS19_3_Alert_soft_target(t *testing.T) {
+	s := base()
+	s.SoftTargets = []SoftState{{ID: "a", Name: "groceries", Pct: 95, AlertPct: 90}, {ID: "b", Name: "dining", Pct: 40, AlertPct: 90}}
+	c := fires(t, "soft_target", s)
+	if !strings.Contains(c.Body, "only a guide") {
+		t.Fatalf("%+v", c)
+	}
+	s.SoftTargets = s.SoftTargets[1:]
+	quiet(t, "soft_target", s)
+}

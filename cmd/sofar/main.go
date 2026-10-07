@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/fx"
 	"github.com/alec-jensen/sofar/internal/playjob"
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/subs"
@@ -223,6 +224,8 @@ func serve(args []string) error {
 			_, err := push.Send(ctx, p, 86400)
 			return err
 		}
+		deps.FX.Source = fx.NewFrankfurter()
+		q.Register(fx.Kind, fx.Handler(deps.FX))
 		q.Register(alerts.Kind, alerts.Handler(deps.Alerts))
 		q.Register(playjob.Kind, playjob.Handler(&playjob.Notifier{DB: db, Play: deps.Play, Alerts: deps.Alerts, Now: deps.Recompute.Now, Home: cfg.HomeTZ,
 			Push: func(ctx context.Context, p notify.Payload) error {
@@ -241,6 +244,7 @@ func serve(args []string) error {
 		sched.Add(matching.NightlyPeriodic())
 		sched.Add(reminders.Periodic())
 		sched.Add(alerts.Periodic())
+		sched.Add(fx.Periodic())
 		sched.Add(playjob.Periodic())
 		sched.Add(subs.Periodic())
 		sched.Add(receipts.PurgePeriodic())

@@ -20,6 +20,7 @@ import (
 // links and config versions. It writes nothing.
 func (s *Service) loadAsOf(ctx context.Context, q events.DBTX, at time.Time) (*data, error) {
 	d := &data{today: civil.DateOf(at.In(s.Home)), asOf: at}
+	d.taxBP = s.taxBP(ctx, q)
 	var err error
 	if d.kinds, err = s.accountKinds(ctx, q); err != nil {
 		return nil, err
@@ -36,6 +37,9 @@ func (s *Service) loadAsOf(ctx context.Context, q events.DBTX, at time.Time) (*d
 		return txns[i].ID < txns[j].ID
 	})
 	d.txns = txns
+	if err = s.convertForeign(ctx, q, d); err != nil {
+		return nil, err
+	}
 	if d.items, err = recurring.ListItemsAsOf(ctx, q, at); err != nil {
 		return nil, err
 	}

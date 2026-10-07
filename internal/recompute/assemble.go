@@ -48,6 +48,8 @@ type data struct {
 	// today is "now" for the run; asOf is set when the data is a past reconstruction (S19.8).
 	today civil.Date
 	asOf  time.Time
+	// taxBP is the optional tax set-aside, a share of last month's self-employment income in basis points (0 when off).
+	taxBP int
 }
 
 type eventRow struct {
@@ -57,6 +59,7 @@ type eventRow struct {
 
 func (s *Service) load(ctx context.Context, q events.DBTX) (*data, error) {
 	d := &data{today: s.today()}
+	d.taxBP = s.taxBP(ctx, q)
 	var err error
 	if d.kinds, err = s.accountKinds(ctx, q); err != nil {
 		return nil, err
@@ -76,6 +79,9 @@ func (s *Service) load(ctx context.Context, q events.DBTX) (*data, error) {
 	}
 	for i := len(all) - 1; i >= 0; i-- { // View is newest first
 		d.txns = append(d.txns, all[i])
+	}
+	if err = s.convertForeign(ctx, q, d); err != nil {
+		return nil, err
 	}
 	if d.items, err = recurring.ListItems(ctx, q); err != nil {
 		return nil, err
@@ -147,6 +153,17 @@ func (s *Service) assemble(ctx context.Context, q events.DBTX, d *data, ym civil
 	}
 	in.Lines = s.lines(d, ym)
 	in.Lines.Standing = standing(d, ym)
+	if d.taxBP > 0 {
+		var se money.Cents
+		for _, it := range prev.income {
+			if it.Type == "self_employment" {
+				se += it.Amount
+			}
+		}
+		if amt := se * money.Cents(d.taxBP) / 10000; amt > 0 {
+			in.Lines.TaxSetAside = &budget.Line{ID: "tax", Label: "tax set-aside", Amount: amt}
+		}
+	}
 	in.Lines.Savings = budgetcfg.SavingsAt(d.cfg, ym)
 	ef := budgetcfg.EFAt(d.cfg, ym)
 	in.Lines.EF = budget.Line{ID: "ef", Label: "emergency fund", Amount: ef.Line}

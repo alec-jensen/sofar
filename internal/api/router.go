@@ -6,13 +6,19 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/fx"
+	"github.com/alec-jensen/sofar/internal/networth"
+	"github.com/alec-jensen/sofar/internal/pending"
 	"github.com/alec-jensen/sofar/internal/play"
 	"github.com/alec-jensen/sofar/internal/recap"
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/reports"
 	"github.com/alec-jensen/sofar/internal/search"
+	"github.com/alec-jensen/sofar/internal/softtargets"
 	"github.com/alec-jensen/sofar/internal/splits"
 	"github.com/alec-jensen/sofar/internal/subs"
+	"github.com/alec-jensen/sofar/internal/tax"
+	"github.com/alec-jensen/sofar/internal/trips"
 	"net/http"
 	"time"
 
@@ -81,6 +87,12 @@ type Deps struct {
 	Subs           *subs.Service
 	Reports        *reports.Service
 	Play           *play.Service
+	FX             *fx.Service
+	Networth       *networth.Service
+	Trips          *trips.Service
+	Tax            *tax.Service
+	SoftTargets    *softtargets.Service
+	Pending        *pending.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -267,6 +279,44 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/play/challenges", s.protect(s.idempotent(s.playChallenge)))
 	m.Handle("POST /api/v1/play/challenges/{kind}/done", s.protect(s.idempotent(s.playChallengeDone)))
 	m.Handle("GET /api/v1/play/season/{ym}", s.protect(s.playSeason))
+	m.Handle("GET /api/v1/settings/currency", s.protect(s.getCurrency))
+	m.Handle("PUT /api/v1/settings/currency", s.protect(s.idempotent(s.putCurrency)))
+	m.Handle("GET /api/v1/net-worth", s.protect(s.netWorth))
+	m.Handle("GET /api/v1/net-worth/history", s.protect(s.netWorthHistory))
+	m.Handle("GET /api/v1/assets", s.protect(s.listAssets))
+	m.Handle("POST /api/v1/assets", s.protect(s.idempotent(s.createAsset)))
+	m.Handle("POST /api/v1/assets/{id}/valuations", s.protect(s.idempotent(s.valueAsset)))
+	m.Handle("DELETE /api/v1/assets/{id}", s.protect(s.idempotent(s.archiveAsset)))
+	m.Handle("GET /api/v1/accounts/{id}/holdings", s.protect(s.listHoldings))
+	m.Handle("PUT /api/v1/accounts/{id}/holdings/{symbol}", s.protect(s.idempotent(s.putHolding)))
+	m.Handle("DELETE /api/v1/accounts/{id}/holdings/{symbol}", s.protect(s.idempotent(s.deleteHolding)))
+	m.Handle("GET /api/v1/debts", s.protect(s.listDebts))
+	m.Handle("POST /api/v1/debts", s.protect(s.idempotent(s.createDebt)))
+	m.Handle("GET /api/v1/debts/plan", s.protect(s.debtPlan))
+	m.Handle("PUT /api/v1/debts/{id}", s.protect(s.idempotent(s.updateDebt)))
+	m.Handle("POST /api/v1/debts/{id}/paid-off", s.protect(s.idempotent(s.paidOffDebt)))
+	m.Handle("GET /api/v1/debts/{id}/schedule", s.protect(s.loanSchedule))
+	m.Handle("GET /api/v1/trips", s.protect(s.listTrips))
+	m.Handle("POST /api/v1/trips", s.protect(s.idempotent(s.createTrip)))
+	m.Handle("PUT /api/v1/trips/{id}", s.protect(s.idempotent(s.updateTrip)))
+	m.Handle("DELETE /api/v1/trips/{id}", s.protect(s.idempotent(s.archiveTrip)))
+	m.Handle("GET /api/v1/trips/{id}/candidates", s.protect(s.tripCandidates))
+	m.Handle("POST /api/v1/trips/{id}/tag", s.protect(s.idempotent(s.tripApplyTag)))
+	m.Handle("GET /api/v1/trips/{id}/report", s.protect(s.tripReport))
+	m.Handle("GET /api/v1/settings/travel", s.protect(s.getTravel))
+	m.Handle("PUT /api/v1/settings/travel", s.protect(s.idempotent(s.putTravel)))
+	m.Handle("GET /api/v1/tax", s.protect(s.getTax))
+	m.Handle("PUT /api/v1/tax", s.protect(s.idempotent(s.putTax)))
+	m.Handle("GET /api/v1/tax/mileage", s.protect(s.listMileage))
+	m.Handle("POST /api/v1/tax/mileage", s.protect(s.idempotent(s.addMileage)))
+	m.Handle("DELETE /api/v1/tax/mileage/{id}", s.protect(s.idempotent(s.deleteMileage)))
+	m.Handle("GET /api/v1/tax/export/{year}", s.protect(s.taxExport))
+	m.Handle("GET /api/v1/soft-targets", s.protect(s.listSoftTargets))
+	m.Handle("POST /api/v1/soft-targets", s.protect(s.idempotent(s.createSoftTarget)))
+	m.Handle("GET /api/v1/soft-targets/suggest", s.protect(s.suggestSoftTarget))
+	m.Handle("DELETE /api/v1/soft-targets/{id}", s.protect(s.idempotent(s.deleteSoftTarget)))
+	m.Handle("GET /api/v1/pending", s.protect(s.pendingStrip))
+	m.Handle("PUT /api/v1/pending/settings", s.protect(s.idempotent(s.putPendingSettings)))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

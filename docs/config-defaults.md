@@ -89,3 +89,10 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | quests per week | 3 | S19.25 | |
 | fluency tiers | learning below 70, getting 70, good 85, fluent 90, native 95 (at least 20 suggested labels in 30 days) | S19.25 | |
 | celebration intensity | 2 (0 to 3), taper on | S19.25 | 0 or reduced motion means no animation |
+| home currency | USD | S19.14 | the plan is computed in it |
+| exchange rate source | Frankfurter, daily cache | S19.14 | pluggable; a weekend or holiday uses the last rate known |
+| holdings disagree | more than 2% from the balance, or balance zero with holdings | S19.13 | flagged, never summed |
+| pending drop period | 14 days (1 to 60) | S19.24 | then dropped from the strip with a note |
+| tax set-aside | 0% (off) | S19.22 | percent of last month's self-employment income |
+| soft target alert | 90% (1 to 200) | S19.23 | informational |
+| trip auto-tag margin | the trip's dates, plus destination matches within 7 days | S19.21 | previewed, applied as one undoable bulk tag |

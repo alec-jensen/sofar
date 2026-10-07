@@ -123,6 +123,7 @@ func (s *Service) normalize(sp Spec) (Spec, civil.YearMonth, civil.YearMonth, er
 }
 
 type line struct {
+	date     civil.Date
 	month    civil.YearMonth
 	amount   money.Cents // signed, netted by links
 	category string
@@ -146,7 +147,7 @@ func (s *Service) lines(ctx context.Context, from, to civil.YearMonth, query str
 	// $1 and $2 are the first and last day of the range, by the month each line is counted in
 	sqlText := `
 WITH base AS (
-  SELECT r.id AS id, coalesce(o.month_override, date_trunc('month', coalesce(r.transacted_on, r.posted_on))::date) AS m,
+  SELECT r.id AS id, coalesce(r.transacted_on, r.posted_on) AS d, coalesce(o.month_override, date_trunc('month', coalesce(r.transacted_on, r.posted_on))::date) AS m,
          r.description AS description, a.name AS account,
          CASE WHEN r.amount < 0 THEN r.amount + coalesce((SELECT sum(l.amount) FROM links l WHERE l.expense_txn_id = r.id AND l.part_no IS NULL AND l.state IN ('tentative','confirmed')),0)
               ELSE r.amount - coalesce((SELECT sum(l.amount) FROM links l WHERE l.payment_txn_id = r.id AND l.state IN ('tentative','confirmed')),0) END AS amount,
@@ -158,7 +159,7 @@ WITH base AS (
   WHERE r.retired_at IS NULL AND NOT r.pending AND (ib.id IS NULL OR ib.status <> 'undone')` + hide + ` AND (` + where + `)
     AND NOT EXISTS (SELECT 1 FROM txn_splits sp WHERE sp.raw_txn_id = r.id)
   UNION ALL
-  SELECT r.id, coalesce(o.month_override, date_trunc('month', coalesce(r.transacted_on, r.posted_on))::date), r.description, a.name,
+  SELECT r.id, coalesce(r.transacted_on, r.posted_on), coalesce(o.month_override, date_trunc('month', coalesce(r.transacted_on, r.posted_on))::date), r.description, a.name,
          sp.amount + CASE WHEN sp.amount < 0 THEN coalesce((SELECT sum(l.amount) FROM links l WHERE l.expense_txn_id = r.id AND l.part_no = sp.part_no AND l.state IN ('tentative','confirmed')),0) ELSE 0 END,
          sp.category_id, to_json(sp.tags || coalesce(o.tags,'{}'::text[]))
   FROM txn_splits sp JOIN raw_transactions r ON r.id = sp.raw_txn_id JOIN accounts a ON a.id = r.account_id AND a.kind IN ('budget','tracked')
@@ -167,7 +168,7 @@ WITH base AS (
   LEFT JOIN import_batches ib ON ib.id = r.import_batch_id
   WHERE r.retired_at IS NULL AND NOT r.pending AND (ib.id IS NULL OR ib.status <> 'undone')` + hide + ` AND (` + where + `)
 )
-SELECT b.m, b.amount, b.category_id, coalesce(c.name,''), coalesce(g.bucket,''), coalesce(g.name,''), b.description, b.tags, b.account
+SELECT b.d, b.m, b.amount, b.category_id, coalesce(c.name,''), coalesce(g.bucket,''), coalesce(g.name,''), b.description, b.tags, b.account
 FROM base b LEFT JOIN categories c ON c.id = b.category_id LEFT JOIN category_groups g ON g.id = c.group_id
 WHERE b.m BETWEEN $1::date AND $2::date ORDER BY b.m, b.id`
 	all := append([]any{from.First().String(), to.First().String()}, args...)
@@ -179,13 +180,13 @@ WHERE b.m BETWEEN $1::date AND $2::date ORDER BY b.m, b.id`
 	var out []line
 	for rows.Next() {
 		var l line
-		var m time.Time
+		var m, dd time.Time
 		var amt int64
 		var tags []byte
-		if err = rows.Scan(&m, &amt, &l.category, &l.catName, &l.bucket, &l.group, &l.desc, &tags, &l.account); err != nil {
+		if err = rows.Scan(&dd, &m, &amt, &l.category, &l.catName, &l.bucket, &l.group, &l.desc, &tags, &l.account); err != nil {
 			return nil, err
 		}
-		l.month, l.amount = civil.DateOf(m).Month(), money.Cents(amt)
+		l.date, l.month, l.amount = civil.DateOf(dd), civil.DateOf(m).Month(), money.Cents(amt)
 		json.Unmarshal(tags, &l.tags)
 		out = append(out, l)
 	}
@@ -712,4 +713,37 @@ func (s *Service) Flow(ctx context.Context, from, to civil.YearMonth) ([]Monthly
 		res = append(res, *f)
 	}
 	return res, nil
+}
+
+// SpendInDays totals counted spending between two dates (inclusive) that matches a search, optionally only in one
+// group of a grouping (a category id, a group name, a tag). Used by soft targets and trip reports.
+func (s *Service) SpendInDays(ctx context.Context, from, to civil.Date, query, groupBy, key string) (money.Cents, error) {
+	if to.Before(from) || to.DaysSince(from) > 800 {
+		return 0, fmt.Errorf("%w: a window of 1 to 800 days", ErrInvalid)
+	}
+	ls, err := s.lines(ctx, from.Month().AddMonths(-1), to.Month().AddMonths(1), query)
+	if err != nil {
+		return 0, err
+	}
+	var total money.Cents
+	for _, l := range ls {
+		if l.date.Before(from) || l.date.After(to) {
+			continue
+		}
+		c := contribution("spend", l)
+		if c == 0 {
+			continue
+		}
+		if groupBy != "" && groupBy != "none" {
+			hit := false
+			for _, kl := range keysFor(groupBy, l) {
+				hit = hit || kl.key == key
+			}
+			if !hit {
+				continue
+			}
+		}
+		total += c
+	}
+	return total, nil
 }

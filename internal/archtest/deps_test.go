@@ -15,6 +15,7 @@ var allowed = map[string][]string{
 	"money":  {},
 	"civil":  {},
 	"budget": {"money", "civil"},
+	"debt":   {"money", "civil"},
 }
 
 func TestA4_PurePackagesImportNothingElseInternal(t *testing.T) {

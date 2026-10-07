@@ -64,6 +64,14 @@ type Trial struct {
 	Amount     money.Cents
 }
 
+// SoftState is a soft target's progress.
+type SoftState struct {
+	ID       string
+	Name     string
+	Pct      int
+	AlertPct int
+}
+
 // CancelCharge is a charge that arrived after a subscription was cancelled.
 type CancelCharge struct {
 	ID, Name string
@@ -83,6 +91,8 @@ type Snapshot struct {
 	Receivables      []Receivable
 	Trials           []Trial
 	CancelledCharges []CancelCharge
+	TaxDue           []civil.Date
+	SoftTargets      []SoftState
 
 	// plan state for this month
 	OverspendOpen       money.Cents
@@ -236,6 +246,24 @@ var Detectors = map[string]Detector{
 			return nil
 		}
 		return []Candidate{{AlertID: "new_recurring", Key: fmt.Sprintf("recurring:%s:%d", s.Today.Month(), s.NewRecurring), Title: "something looks recurring", Body: fmt.Sprintf("%d charges repeat. confirm them in bills", s.NewRecurring), Severity: Info}}
+	},
+	"tax_estimate_due": func(s Snapshot, th int64) []Candidate {
+		var out []Candidate
+		for _, d := range s.TaxDue {
+			if n := d.DaysSince(s.Today); n >= 0 && n <= int(th) {
+				out = append(out, Candidate{AlertID: "tax_estimate_due", Key: "tax:" + d.String(), Title: "an estimated tax payment is due", Body: fmt.Sprintf("your reminder date is %s. informational only, not tax advice.", d), Severity: Warn})
+			}
+		}
+		return out
+	},
+	"soft_target": func(s Snapshot, _ int64) []Candidate {
+		var out []Candidate
+		for _, t := range s.SoftTargets {
+			if t.Pct >= t.AlertPct {
+				out = append(out, Candidate{AlertID: "soft_target", Key: fmt.Sprintf("soft:%s:%s", t.ID, s.Today.Month()), Title: "a soft target is close", Body: fmt.Sprintf("%s is at %d percent of the target you set. it is only a guide.", t.Name, t.Pct), Severity: Info, Ref: t.ID})
+			}
+		}
+		return out
 	},
 	"cancelled_charged": func(s Snapshot, _ int64) []Candidate {
 		var out []Candidate

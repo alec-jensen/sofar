@@ -8,8 +8,10 @@ import (
 	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
 	"github.com/alec-jensen/sofar/internal/categorize"
+	"github.com/alec-jensen/sofar/internal/civil"
 	"github.com/alec-jensen/sofar/internal/counterparties"
 	"github.com/alec-jensen/sofar/internal/events"
+	"github.com/alec-jensen/sofar/internal/fx"
 	"github.com/alec-jensen/sofar/internal/health"
 	"github.com/alec-jensen/sofar/internal/importer"
 	"github.com/alec-jensen/sofar/internal/ingest"
@@ -17,6 +19,8 @@ import (
 	"github.com/alec-jensen/sofar/internal/links"
 	"github.com/alec-jensen/sofar/internal/manual"
 	"github.com/alec-jensen/sofar/internal/matching"
+	"github.com/alec-jensen/sofar/internal/networth"
+	"github.com/alec-jensen/sofar/internal/pending"
 	"github.com/alec-jensen/sofar/internal/play"
 	"github.com/alec-jensen/sofar/internal/play/pgrepo"
 	"github.com/alec-jensen/sofar/internal/provider"
@@ -29,10 +33,13 @@ import (
 	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/reports"
 	"github.com/alec-jensen/sofar/internal/search"
+	"github.com/alec-jensen/sofar/internal/softtargets"
 	"github.com/alec-jensen/sofar/internal/splits"
 	"github.com/alec-jensen/sofar/internal/subs"
 	"github.com/alec-jensen/sofar/internal/syncer"
+	"github.com/alec-jensen/sofar/internal/tax"
 	"github.com/alec-jensen/sofar/internal/transfers"
+	"github.com/alec-jensen/sofar/internal/trips"
 )
 
 // WithDomain builds the domain services over d.DB and one shared event
@@ -79,10 +86,46 @@ func WithDomain(d Deps) Deps {
 		return len(ds), err
 	}}, d.DB, d.Recompute.Home)
 	d.Play.Now = d.Recompute.Now
+	d.FX = fx.New(d.DB, nil, d.Recompute.Home)
+	d.FX.Now = d.Recompute.Now
+	d.Networth = networth.New(d.DB, d.FX, d.Recompute.Home)
+	d.Networth.Now = d.Recompute.Now
+	d.Trips = trips.New(d.DB, d.Reports, d.Search, d.Recompute.Home)
+	d.Trips.Now = d.Recompute.Now
+	d.Tax = tax.New(d.DB, d.Recompute.Home)
+	d.Tax.Now = d.Recompute.Now
+	d.SoftTargets = softtargets.New(d.DB, d.Reports, d.Recompute.Home)
+	d.SoftTargets.Now = d.Recompute.Now
+	d.Pending = pending.New(d.DB, d.Recompute.Home)
+	d.Pending.Now = d.Recompute.Now
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,
-		Now: d.Recompute.Now, Home: d.Recompute.Home}).Load
+		Now: d.Recompute.Now, Home: d.Recompute.Home,
+		Tax: func(ctx context.Context) []civil.Date {
+			st, err := d.Tax.Get(ctx)
+			if err != nil || !st.Enabled {
+				return nil
+			}
+			var out []civil.Date
+			for _, s := range st.ReminderDates {
+				if day, err := civil.ParseDate(s); err == nil {
+					out = append(out, day)
+				}
+			}
+			return out
+		},
+		Targets: func(ctx context.Context) []alerts.SoftState {
+			ps, err := d.SoftTargets.List(ctx)
+			if err != nil {
+				return nil
+			}
+			var out []alerts.SoftState
+			for _, p := range ps {
+				out = append(out, alerts.SoftState{ID: p.ID, Name: p.Name, Pct: p.Pct, AlertPct: p.AlertPct})
+			}
+			return out
+		}}).Load
 	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)
 	d.Ingest.Now = d.Recompute.Now
 	d.Ingest.OnChange = d.Matching.Enqueue

@@ -22,6 +22,12 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: pending
+  - name: targets
+  - name: tax
+  - name: trips
+  - name: debts
+  - name: networth
   - name: play
   - name: reports
   - name: subscriptions
@@ -2328,6 +2334,440 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/settings/currency:
+    get:
+      tags: [networth]
+      summary: "the home currency"
+      operationId: getCurrency
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [networth]
+      summary: "set the home currency"
+      operationId: putCurrency
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/net-worth:
+    get:
+      tags: [networth]
+      summary: "assets minus liabilities, by account type"
+      operationId: netWorth
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/net-worth/history:
+    get:
+      tags: [networth]
+      summary: "net worth by day"
+      operationId: netWorthHistory
+      security: [{ session: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assets:
+    get:
+      tags: [networth]
+      summary: "manual assets and liabilities"
+      operationId: listAssets
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [networth]
+      summary: "add a manual asset or liability"
+      operationId: createAsset
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assets/{id}/valuations:
+    post:
+      tags: [networth]
+      summary: "record a valuation"
+      operationId: valueAsset
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assets/{id}:
+    delete:
+      tags: [networth]
+      summary: "remove an asset from net worth"
+      operationId: archiveAsset
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/holdings:
+    get:
+      tags: [networth]
+      summary: "holdings with gain and allocation, set against the balance"
+      operationId: listHoldings
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/accounts/{id}/holdings/{symbol}:
+    put:
+      tags: [networth]
+      summary: "set a holding"
+      operationId: putHolding
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: symbol, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [networth]
+      summary: "remove a holding"
+      operationId: deleteHolding
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: symbol, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debts:
+    get:
+      tags: [debts]
+      summary: "debts and loans"
+      operationId: listDebts
+      security: [{ session: [] }]
+      parameters: [{ name: all, in: query, schema: { type: boolean } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [debts]
+      summary: "add a debt or loan"
+      operationId: createDebt
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debts/plan:
+    get:
+      tags: [debts]
+      summary: "simulated payoff by strategy"
+      operationId: debtPlan
+      security: [{ session: [] }]
+      parameters: [{ name: strategy, in: query, schema: { type: string } }, { name: extra, in: query, schema: { type: integer } }, { name: order, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debts/{id}:
+    put:
+      tags: [debts]
+      summary: "edit a debt"
+      operationId: updateDebt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debts/{id}/paid-off:
+    post:
+      tags: [debts]
+      summary: "mark a debt paid off"
+      operationId: paidOffDebt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debts/{id}/schedule:
+    get:
+      tags: [debts]
+      summary: "a loan amortization schedule"
+      operationId: loanSchedule
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: extra, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trips:
+    get:
+      tags: [trips]
+      summary: "trips"
+      operationId: listTrips
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [trips]
+      summary: "add a trip"
+      operationId: createTrip
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trips/{id}:
+    put:
+      tags: [trips]
+      summary: "edit a trip"
+      operationId: updateTrip
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [trips]
+      summary: "archive a trip"
+      operationId: archiveTrip
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trips/{id}/candidates:
+    get:
+      tags: [trips]
+      summary: "transactions that probably belong to the trip"
+      operationId: tripCandidates
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trips/{id}/tag:
+    post:
+      tags: [trips]
+      summary: "tag them as one undoable bulk edit"
+      operationId: tripApplyTag
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trips/{id}/report:
+    get:
+      tags: [trips]
+      summary: "the per-trip report"
+      operationId: tripReport
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/settings/travel:
+    get:
+      tags: [trips]
+      summary: "travel mode and the zone note"
+      operationId: getTravel
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [trips]
+      summary: "set travel mode"
+      operationId: putTravel
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tax:
+    get:
+      tags: [tax]
+      summary: "tax settings and upcoming reminders"
+      operationId: getTax
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [tax]
+      summary: "set tax settings"
+      operationId: putTax
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tax/mileage:
+    get:
+      tags: [tax]
+      summary: "the mileage log for a year"
+      operationId: listMileage
+      security: [{ session: [] }]
+      parameters: [{ name: year, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [tax]
+      summary: "log a drive"
+      operationId: addMileage
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tax/mileage/{id}:
+    delete:
+      tags: [tax]
+      summary: "remove a drive"
+      operationId: deleteMileage
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tax/export/{year}:
+    get:
+      tags: [tax]
+      summary: "year-end export by category and deductible tag"
+      operationId: taxExport
+      security: [{ session: [] }]
+      parameters: [{ name: year, in: path, required: true, schema: { type: string } }, { name: format, in: query, schema: { type: string } }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+            text/csv:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/soft-targets:
+    get:
+      tags: [targets]
+      summary: "soft targets with progress"
+      operationId: listSoftTargets
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [targets]
+      summary: "add a soft target"
+      operationId: createSoftTarget
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/soft-targets/suggest:
+    get:
+      tags: [targets]
+      summary: "a suggested target from the trailing three months"
+      operationId: suggestSoftTarget
+      security: [{ session: [] }]
+      parameters: [{ name: scope, in: query, schema: { type: string } }, { name: ref, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/soft-targets/{id}:
+    delete:
+      tags: [targets]
+      summary: "remove a soft target"
+      operationId: deleteSoftTarget
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/pending:
+    get:
+      tags: [pending]
+      summary: "the pending strip"
+      operationId: pendingStrip
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/pending/settings:
+    put:
+      tags: [pending]
+      summary: "how long a pending item is kept"
+      operationId: putPendingSettings
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/search:
     get:
       tags: [search]
@@ -3776,7 +4216,7 @@ components:
     Home:
       type: object
       additionalProperties: false
-      required: [month, spend_left, per_day, last_day_extra, learning, partial, overcommitted, uncategorized, stale, data_as_of, unreviewed_count, has_data, held_deposits, plan_so_far, plan_expected, cash_check]
+      required: [month, spend_left, per_day, last_day_extra, learning, partial, overcommitted, uncategorized, stale, data_as_of, unreviewed_count, has_data, held_deposits, plan_so_far, plan_expected, pending_out, safe_after_pending, cash_check]
       properties:
         month: { type: string }
         spend_left: { type: integer, format: int64, description: "cents; negative when overspent" }
@@ -3793,6 +4233,8 @@ components:
         held_deposits: { type: integer, format: int64, description: "unreviewed deposits kept out of next month's plan" }
         plan_so_far: { type: integer, format: int64 }
         plan_expected: { type: integer, format: int64 }
+        pending_out: { type: integer, format: int64 }
+        safe_after_pending: { type: integer, format: int64 }
         cash_check:
           type: object
           nullable: true

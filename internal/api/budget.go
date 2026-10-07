@@ -51,6 +51,9 @@ type homeDTO struct {
 	HeldDeposits    int64   `json:"held_deposits"`
 	PlanSoFar       int64   `json:"plan_so_far"`
 	PlanExpected    int64   `json:"plan_expected"`
+	// PendingOut is pending money going out (never in the plan) and SafeAfterPending is the secondary figure (S19.24).
+	PendingOut       int64 `json:"pending_out"`
+	SafeAfterPending int64 `json:"safe_after_pending"`
 	// CashCheck is the amber line (S10): free cash after the known bills and card payments is below spend_left.
 	CashCheck *cashCheckDTO `json:"cash_check"`
 }
@@ -100,6 +103,10 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	if cc, err := s.Cash.Check(r.Context(), s.DB, money.Cents(d.SpendLeft)); err == nil && cc.Amber {
 		d.CashCheck = &cashCheckDTO{Amber: true, Free: int64(cc.Free)}
 	}
+	if st, err := s.Pending.Strip(r.Context()); err == nil {
+		d.PendingOut = int64(st.Out)
+	}
+	d.SafeAfterPending = d.SpendLeft - d.PendingOut
 	httpx.Respond(w, d)
 }
 

@@ -29,6 +29,9 @@ type Loader struct {
 	Now        func() time.Time
 	Home       *time.Location
 	StaleAfter time.Duration
+	// Tax and Targets are optional hooks for the tax reminder dates and soft target progress.
+	Tax     func(ctx context.Context) []civil.Date
+	Targets func(ctx context.Context) []SoftState
 }
 
 // Load gathers one snapshot.
@@ -211,6 +214,12 @@ func (l *Loader) Load(ctx context.Context) (Snapshot, error) {
 	// trials, cancelled-but-charged, and the cash timeline
 	s.Trials = LoadTrials(ctx, l.DB)
 	s.CancelledCharges = LoadCancelledCharges(ctx, l.DB)
+	if l.Tax != nil {
+		s.TaxDue = l.Tax(ctx)
+	}
+	if l.Targets != nil {
+		s.SoftTargets = l.Targets(ctx)
+	}
 	if _, res, err := l.Cash.Timeline(ctx, l.DB, 60); err == nil && res.Shortfall != nil && res.Shortfall.Sure {
 		d := res.Shortfall.Date
 		s.ShortfallDate, s.ShortfallCause = &d, res.Shortfall.Cause
