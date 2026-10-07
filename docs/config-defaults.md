@@ -69,3 +69,10 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | card utilization | 70% of the limit | S19.3 | |
 | insight weekly digest | Sunday from 17:00, once per ISO week | S19.3 | outside quiet hours |
 | insight thresholds | category 30% and $20 over the two-month average; pace 20% and $50; concentration 30% | S19.3 | |
+| receipt file retention | 730 days (0 keeps forever) | S19.6 | drops the file only, only for matched receipts; what was read stays |
+| receipt file size | 10 MB, jpeg png webp heic pdf | S19.6 | judged by the file's bytes |
+| receipt match window | exact amount, date within 5 days, merchant must read the same | S19.6 | two candidates under 2 days apart are offered, not suggested |
+| learned split suggestion | 2 earlier splits into the same categories, shares within 5 points | S19.6 | shown, never applied |
+| learned tag suggestion | 3 earlier transactions at the merchant, at least 70% carry it | S19.6 | |
+| order itemization | charge within 14 days after the order, exact sum, up to 16 orders | S19.6 | ambiguous sums ask |
+| OCR sidecar | off | S19.6 | owner sets the address; private addresses need an explicit allow |

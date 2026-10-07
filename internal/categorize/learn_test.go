@@ -275,3 +275,30 @@ func TestA9_Inv12_LearnOnlyFromUserLabels(t *testing.T) {
 		t.Fatal("one user label plus two system labels is still one label of evidence")
 	}
 }
+
+func TestS19_6_RuleSplitAndTagsApplyOnlyWhenTheOwnerConfirms(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := rule("groceries", "costco")
+	r.Actions.Split = []rules.SplitPart{{Category: "groceries", BasisPoints: 7000}, {Category: "home_household", BasisPoints: 3000}}
+	r.Actions.Tags = []string{"Bulk"}
+	r = e.addRule(r)
+	id := e.buy("COSTCO WHSE #123", "2026-10-02", 20001, "", false)
+	if tx, _ := e.led.Get(ctx, id); len(tx.Splits) != 0 || len(tx.Tags) != 0 {
+		t.Fatal("a rule matching is not the owner confirming: nothing is applied yet")
+	}
+	// the owner picks something else: the split does not apply, the tag still does
+	other := e.buy("COSTCO WHSE #9", "2026-10-03", 5000, "", false)
+	e.review(other, "dining_out", categorize.ScopeThisTime, func(in *categorize.ReviewInput) { in.Suggested, in.RuleID = "groceries", r.ID })
+	if tx, _ := e.led.Get(ctx, other); len(tx.Splits) != 0 || len(tx.Tags) != 1 || tx.Tags[0] != "bulk" {
+		t.Fatalf("%+v", tx)
+	}
+	e.review(id, "groceries", categorize.ScopeThisTime, func(in *categorize.ReviewInput) { in.Suggested, in.RuleID = "groceries", r.ID })
+	tx, _ := e.led.Get(ctx, id)
+	if len(tx.Splits) != 2 || int64(tx.Splits[0].Amount)+int64(tx.Splits[1].Amount) != -20001 || int64(tx.Splits[1].Amount) != -6000 {
+		t.Fatalf("accepting the suggestion applies the rule's 70/30 split, rounding to the first part: %+v", tx.Splits)
+	}
+	if len(tx.Tags) != 1 || tx.Tags[0] != "bulk" {
+		t.Fatalf("%v", tx.Tags)
+	}
+}

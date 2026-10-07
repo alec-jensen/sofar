@@ -22,6 +22,8 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: splits
+  - name: receipts
 
 paths:
   /healthz:
@@ -1555,6 +1557,298 @@ paths:
       operationId: runScenarios
       security: [{ session: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Obj" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/split-suggestion:
+    get:
+      tags: [splits]
+      summary: a learned split for this merchant, never applied
+      operationId: splitSuggestion
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/allocate-refund:
+    post:
+      tags: [splits]
+      summary: link a refund across the parts of an expense in proportion
+      operationId: allocateRefund
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/tag-suggestions:
+    get:
+      tags: [splits]
+      summary: tags this merchant usually carries
+      operationId: tagSuggestions
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/{id}/receipts:
+    get:
+      tags: [receipts]
+      summary: receipts attached to a transaction
+      operationId: txnReceipts
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tags:
+    get:
+      tags: [splits]
+      summary: tags with their kinds and counts
+      operationId: listTags
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tags/{name}:
+    put:
+      tags: [splits]
+      summary: type a tag
+      operationId: putTag
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts:
+    get:
+      tags: [receipts]
+      summary: receipts by match state
+      operationId: listReceipts
+      security: [{ session: [] }]
+      parameters: [{ name: state, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [receipts]
+      summary: upload a receipt (base64 in json)
+      operationId: uploadReceipt
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/settings:
+    get:
+      tags: [receipts]
+      summary: retention and the optional reader
+      operationId: getReceiptSettings
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [receipts]
+      summary: set retention and the reader
+      operationId: putReceiptSettings
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}:
+    get:
+      tags: [receipts]
+      summary: one receipt with candidate transactions
+      operationId: getReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [receipts]
+      summary: enter what the receipt says
+      operationId: updateReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [receipts]
+      summary: delete a receipt and its file
+      operationId: deleteReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/file:
+    get:
+      tags: [receipts]
+      summary: the stored file
+      operationId: receiptFile
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: the file
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/heic:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/confirm:
+    post:
+      tags: [receipts]
+      summary: attach a receipt to its transaction
+      operationId: confirmReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/detach:
+    post:
+      tags: [receipts]
+      summary: detach a receipt
+      operationId: detachReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/proposal:
+    get:
+      tags: [receipts]
+      summary: suggested categories and split from the lines
+      operationId: receiptProposal
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/receipts/{id}/apply:
+    post:
+      tags: [receipts]
+      summary: split the transaction by the confirmed lines
+      operationId: applyReceipt
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/orders/import:
+    post:
+      tags: [receipts]
+      summary: read an order history csv
+      operationId: importOrders
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/orders/match:
+    post:
+      tags: [receipts]
+      summary: match order lines to charges
+      operationId: matchOrders
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/orders/charges/{txn}/proposal:
+    get:
+      tags: [receipts]
+      summary: split proposal for a matched charge
+      operationId: chargeProposal
+      security: [{ session: [] }]
+      parameters: [{ name: txn, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/orders/charges/{txn}/choose:
+    post:
+      tags: [receipts]
+      summary: settle an ambiguous charge
+      operationId: chooseCharge
+      security: [{ session: [] }]
+      parameters: [{ name: txn, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/orders/charges/{txn}/apply:
+    post:
+      tags: [receipts]
+      summary: split a charge by its order lines
+      operationId: applyCharge
+      security: [{ session: [] }]
+      parameters: [{ name: txn, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }

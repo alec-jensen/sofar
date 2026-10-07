@@ -6,7 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/search"
+	"github.com/alec-jensen/sofar/internal/splits"
 	"net/http"
 	"time"
 
@@ -70,6 +72,8 @@ type Deps struct {
 	Health         *health.Service
 	Alerts         *alerts.Service
 	Search         *search.Service
+	Splits         *splits.Service
+	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
 	Ingest     *ingest.Service
@@ -191,6 +195,29 @@ func (s *server) routes() {
 
 	m.Handle("GET /api/v1/settings/notifications", s.protect(s.getNotifPrefs))
 	m.Handle("PUT /api/v1/settings/notifications", s.protect(s.idempotent(s.putNotifPrefs)))
+	m.Handle("GET /api/v1/transactions/{id}/split-suggestion", s.protect(s.splitSuggestion))
+	m.Handle("POST /api/v1/transactions/{id}/allocate-refund", s.protect(s.idempotent(s.allocateRefund)))
+	m.Handle("GET /api/v1/transactions/{id}/tag-suggestions", s.protect(s.tagSuggestions))
+	m.Handle("GET /api/v1/transactions/{id}/receipts", s.protect(s.txnReceipts))
+	m.Handle("GET /api/v1/tags", s.protect(s.listTags))
+	m.Handle("PUT /api/v1/tags/{name}", s.protect(s.idempotent(s.putTag)))
+	m.Handle("GET /api/v1/receipts", s.protect(s.listReceipts))
+	m.Handle("POST /api/v1/receipts", s.protect(s.idempotent(s.uploadReceipt)))
+	m.Handle("GET /api/v1/receipts/settings", s.protect(s.getReceiptSettings))
+	m.Handle("PUT /api/v1/receipts/settings", s.protect(s.idempotent(s.putReceiptSettings)))
+	m.Handle("GET /api/v1/receipts/{id}", s.protect(s.getReceipt))
+	m.Handle("PUT /api/v1/receipts/{id}", s.protect(s.idempotent(s.updateReceipt)))
+	m.Handle("DELETE /api/v1/receipts/{id}", s.protect(s.idempotent(s.deleteReceipt)))
+	m.Handle("GET /api/v1/receipts/{id}/file", s.protect(s.receiptFile))
+	m.Handle("POST /api/v1/receipts/{id}/confirm", s.protect(s.idempotent(s.confirmReceipt)))
+	m.Handle("POST /api/v1/receipts/{id}/detach", s.protect(s.idempotent(s.detachReceipt)))
+	m.Handle("GET /api/v1/receipts/{id}/proposal", s.protect(s.receiptProposal))
+	m.Handle("POST /api/v1/receipts/{id}/apply", s.protect(s.idempotent(s.applyReceipt)))
+	m.Handle("POST /api/v1/orders/import", s.protect(s.idempotent(s.importOrders)))
+	m.Handle("POST /api/v1/orders/match", s.protect(s.idempotent(s.matchOrders)))
+	m.Handle("GET /api/v1/orders/charges/{txn}/proposal", s.protect(s.chargeProposal))
+	m.Handle("POST /api/v1/orders/charges/{txn}/choose", s.protect(s.idempotent(s.chooseCharge)))
+	m.Handle("POST /api/v1/orders/charges/{txn}/apply", s.protect(s.idempotent(s.applyCharge)))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/merchants"
+	"github.com/alec-jensen/sofar/internal/money"
 	"github.com/alec-jensen/sofar/internal/normalize"
 	"github.com/alec-jensen/sofar/internal/rules"
 )
@@ -97,6 +99,9 @@ func (s *Service) Review(ctx context.Context, tx *sql.Tx, actor events.Actor, in
 		return res, err
 	}
 	if _, err = s.Ledger.Apply(ctx, tx, actor, in.TxnID, ledger.KindSetReviewed, ledger.SetReviewed{TxnID: in.TxnID, Reviewed: true}, ""); err != nil {
+		return res, err
+	}
+	if err = s.applyRuleExtras(ctx, tx, actor, t, in); err != nil {
 		return res, err
 	}
 
@@ -431,4 +436,53 @@ func (s *Service) driftPrompts(ctx context.Context, q events.DBTX, key string, i
 		}
 	}
 	return out
+}
+
+// applyRuleExtras applies the rest of what the rules say about a transaction, but only
+// because the owner is confirming it right now: a rule's tags are added, and its split
+// is applied when the owner accepted what the card suggested. Nothing here happens on its own.
+func (s *Service) applyRuleExtras(ctx context.Context, tx *sql.Tx, actor events.Actor, t ledger.Txn, in ReviewInput) error {
+	rs, err := s.Rules.List(ctx, tx)
+	if err != nil {
+		return err
+	}
+	var kind string
+	tx.QueryRowContext(ctx, `SELECT kind FROM accounts WHERE id=$1`, t.AccountID).Scan(&kind)
+	res, _ := rules.Evaluate(RuleTxn(t, kind), rs)
+	if len(res.Tags) > 0 {
+		have := map[string]bool{}
+		next := append([]string(nil), t.Tags...)
+		for _, g := range t.Tags {
+			have[strings.ToLower(g)] = true
+		}
+		for _, g := range res.Tags {
+			if g = strings.ToLower(strings.TrimSpace(g)); g != "" && !have[g] {
+				have[g] = true
+				next = append(next, g)
+			}
+		}
+		if len(next) != len(t.Tags) {
+			if _, err = s.Ledger.Apply(ctx, tx, actor, t.ID, ledger.KindSetTags, ledger.SetTags{TxnID: t.ID, Tags: next}, ""); err != nil {
+				return err
+			}
+		}
+	}
+	if len(res.Split) > 1 && len(t.Splits) == 0 && in.Suggested != "" && in.Suggested == in.Final {
+		w := make([]int64, len(res.Split))
+		for i, p := range res.Split {
+			w[i] = int64(p.BasisPoints)
+		}
+		var parts []ledger.SplitPart
+		for i, a := range money.Apportion(t.Amount, w) {
+			if a != 0 {
+				parts = append(parts, ledger.SplitPart{Amount: int64(a), CategoryID: res.Split[i].Category})
+			}
+		}
+		if len(parts) > 1 {
+			if _, err = s.Ledger.Apply(ctx, tx, actor, t.ID, ledger.KindSplit, ledger.Split{TxnID: t.ID, Parts: parts}, ""); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

@@ -17,12 +17,14 @@ import (
 	"github.com/alec-jensen/sofar/internal/manual"
 	"github.com/alec-jensen/sofar/internal/matching"
 	"github.com/alec-jensen/sofar/internal/provider"
+	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/receivables"
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
 	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/search"
+	"github.com/alec-jensen/sofar/internal/splits"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
@@ -59,6 +61,8 @@ func WithDomain(d Deps) Deps {
 	d.Reminders.Now = d.Recompute.Now
 	d.Search = search.New(d.DB, reg, d.Ledger, d.Links, d.Recompute.Home)
 	d.Search.Now = d.Recompute.Now
+	d.Splits = splits.New(d.DB, d.Ledger, d.Links)
+	d.Splits.Now = d.Recompute.Now
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,
@@ -74,6 +78,8 @@ func WithDomain(d Deps) Deps {
 	}
 	d.Categorize = categorize.New(d.DB, d.Ledger, reg)
 	d.Categorize.Now = d.Recompute.Now
+	d.Receipts = receipts.New(d.DB, d.Ledger, d.Categorize, d.Recompute.Home)
+	d.Receipts.Now = d.Recompute.Now
 	d.Events = reg
 	return d
 }
