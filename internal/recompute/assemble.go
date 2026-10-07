@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alec-jensen/sofar/internal/budget"
@@ -48,6 +49,14 @@ type data struct {
 	// today is "now" for the run; asOf is set when the data is a past reconstruction (S19.8).
 	today civil.Date
 	asOf  time.Time
+	mu    sync.Mutex // guards the lazy indexes below
+	// overrides and firstPosted are filled by prefetch.
+	overrides   map[string][]events.Event
+	firstPosted []civil.Date
+	// cls is classify for every month, filled the first time a month is asked for.
+	cls map[civil.YearMonth]*classified
+	// paid indexes, for each recurring item, the past payments that match it, oldest first (see lines).
+	paid map[string][]ledger.Txn
 	// taxBP is the optional tax set-aside, a share of last month's self-employment income in basis points (0 when off).
 	taxBP int
 }
@@ -57,7 +66,65 @@ type eventRow struct {
 	payload BudgetEvent
 }
 
+// fingerprint says whether anything a recompute reads has changed: the data version, which the database bumps in the same
+// transaction as any change to the tables behind it, and the calendar day at home (the month in progress depends on it).
+func (s *Service) fingerprint(ctx context.Context) (string, error) {
+	var n int64
+	if err := s.DB.QueryRowContext(ctx, `SELECT n FROM data_version WHERE id = 1`).Scan(&n); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d|%s|%d", n, s.today(), budget.EngineVersion), nil
+}
+
+// loadCached returns the history as of the last change, loading it only when something changed. The result is shared:
+// callers read it and never modify it.
+func (s *Service) loadCached(ctx context.Context) (*data, error) {
+	fp, err := s.fingerprint(ctx)
+	if err == nil {
+		s.mu.Lock()
+		if s.cache != nil && s.cacheFP == fp {
+			d := s.cache
+			s.mu.Unlock()
+			return d, nil
+		}
+		s.mu.Unlock()
+	}
+	d, err := s.loadFresh(ctx, s.DB)
+	if err != nil {
+		return nil, err
+	}
+	if fp != "" {
+		s.mu.Lock()
+		s.cache, s.cacheFP = d, fp
+		s.mu.Unlock()
+	}
+	return d, nil
+}
+
+// load reads the history; against the database itself it is the cached copy when nothing has changed.
 func (s *Service) load(ctx context.Context, q events.DBTX) (*data, error) {
+	if q == events.DBTX(s.DB) {
+		return s.loadCached(ctx)
+	}
+	return s.loadFresh(ctx, q)
+}
+
+// UnreviewedIn counts the month's posted transactions waiting for review.
+func (s *Service) UnreviewedIn(ctx context.Context, ym civil.YearMonth) (int, error) {
+	d, err := s.loadCached(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, t := range d.txns {
+		if t.Month == ym && !t.Pending && t.ReviewedAt == nil {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (s *Service) loadFresh(ctx context.Context, q events.DBTX) (*data, error) {
 	d := &data{today: s.today()}
 	d.taxBP = s.taxBP(ctx, q)
 	var err error
@@ -67,7 +134,7 @@ func (s *Service) load(ctx context.Context, q events.DBTX) (*data, error) {
 	var all []ledger.Txn
 	cursor := ""
 	for {
-		page, err := s.Ledger.View(ctx, ledger.Filter{Limit: 1000, Cursor: cursor})
+		page, err := s.Ledger.View(ctx, ledger.Filter{Limit: 0, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
@@ -182,11 +249,10 @@ func (s *Service) assemble(ctx context.Context, q events.DBTX, d *data, ym civil
 		}
 	}
 
-	evs, err := events.Effective(ctx, q, events.Filter{SubjectType: SubjectMonth, SubjectID: ym.String(), Kinds: []string{KindPlanOverride}, AsOf: d.asOf})
-	if err != nil {
+	if err := s.prefetch(ctx, q, d); err != nil {
 		return in, err
 	}
-	for _, e := range evs {
+	for _, e := range d.overrides[ym.String()] {
 		p, err := s.Reg.Decode(e)
 		if err != nil {
 			return in, err
@@ -203,14 +269,67 @@ func (s *Service) assemble(ctx context.Context, q events.DBTX, d *data, ym civil
 		}
 	}
 	in.AbsorptionCauses = s.causes(d, ym, in.Lines.Standing)
-	if in.Learning, in.Partial, err = s.coverage(ctx, q, ym, d.kinds, d.asOf); err != nil {
-		return in, err
-	}
+	in.Learning, in.Partial = coverageOf(d.firstPosted, ym)
 	if ym == d.today.Month() {
 		t := d.today
 		in.Today = &t
 	}
 	return in, nil
+}
+
+// prefetch reads, once for all months, the two things every month's assembly needs that are not transactions: the plan
+// overrides in force and the earliest transaction of each budget account. Asked month by month they were two queries
+// per month, which on ten years of history was most of a recompute.
+func (s *Service) prefetch(ctx context.Context, q events.DBTX, d *data) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.overrides != nil {
+		return nil
+	}
+	evs, err := events.Effective(ctx, q, events.Filter{SubjectType: SubjectMonth, Kinds: []string{KindPlanOverride}, AsOf: d.asOf})
+	if err != nil {
+		return err
+	}
+	over := map[string][]events.Event{}
+	for _, e := range evs {
+		over[e.SubjectID] = append(over[e.SubjectID], e)
+	}
+	seen, args := "", []any(nil)
+	if !d.asOf.IsZero() {
+		seen, args = " AND r.first_seen_at <= $1", []any{d.asOf}
+	}
+	rows, err := q.QueryContext(ctx, `SELECT min(r.posted_on) FROM accounts a JOIN raw_transactions r ON r.account_id = a.id
+		WHERE a.kind = 'budget' AND a.active`+seen+` GROUP BY a.id`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var first []civil.Date
+	for rows.Next() {
+		var t time.Time
+		if err = rows.Scan(&t); err != nil {
+			return err
+		}
+		first = append(first, civil.DateOf(t))
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	d.firstPosted, d.overrides = first, over
+	return nil
+}
+
+// coverageOf says whether history reaches back far enough: learning when no budget account covers the month before ym,
+// partial when only some do (S19.2).
+func coverageOf(firstPosted []civil.Date, ym civil.YearMonth) (learning, partial bool) {
+	prev := ym.Prev().First()
+	covered := 0
+	for _, e := range firstPosted {
+		if !e.After(prev) {
+			covered++
+		}
+	}
+	return covered == 0, covered > 0 && covered < len(firstPosted)
 }
 
 // standing lists the permanent allocations of earlier months that are still in force.
@@ -302,29 +421,49 @@ type classified struct {
 	held     money.Cents // unreviewed deposits kept out of the plan
 }
 
-// classify selects the month's counted income and outflows (engine-semantics
-// section 2). A transaction is evaluated once and lands in exactly one month,
-// so it can count in income at most once (invariant 8).
+// classify returns the month's counted income and outflows (engine-semantics section 2). A transaction is evaluated
+// once and lands in exactly one month, so it can count in income at most once (invariant 8). Every month is worked out
+// in one pass over the transactions the first time any month is asked for, so a ten-year history costs one scan, not
+// one per month.
 func (s *Service) classify(d *data, ym civil.YearMonth) classified {
-	var out classified
-	seq := int64(0)
+	d.mu.Lock()
+	if d.cls == nil {
+		d.cls = s.classifyAll(d)
+	}
+	c := d.cls[ym]
+	d.mu.Unlock()
+	if c != nil {
+		return *c
+	}
+	return classified{}
+}
+
+func (s *Service) classifyAll(d *data) map[civil.YearMonth]*classified {
+	all := map[civil.YearMonth]*classified{}
+	seqs := map[civil.YearMonth]int64{} // outflow order within each month, in transaction order
+	at := func(m civil.YearMonth) *classified {
+		c := all[m]
+		if c == nil {
+			c = &classified{}
+			all[m] = c
+		}
+		return c
+	}
 	for _, t := range d.txns {
 		kind := d.kinds[t.AccountID]
 		if t.Pending || t.Hidden || (kind != "budget" && kind != "tracked") {
 			continue
 		}
 		if len(t.Splits) > 0 {
-			if t.Month != ym {
-				continue
-			}
+			out := at(t.Month)
 			for _, p := range t.Splits {
 				part := p.PartNo
 				amount := p.Amount + money.Cents(d.net.Expense[links.ExpenseKey(t.ID, &part)])
 				if p.Amount < 0 && amount >= 0 {
 					continue // fully reimbursed
 				}
-				seq++
-				s.outflow(&out, seq, t, kind, p.Bucket, amount, t.ID+"#"+strconv.Itoa(p.PartNo), nil)
+				seqs[t.Month]++
+				s.outflow(out, seqs[t.Month], t, kind, p.Bucket, amount, t.ID+"#"+strconv.Itoa(p.PartNo), nil)
 			}
 			continue
 		}
@@ -347,31 +486,25 @@ func (s *Service) classify(d *data, ym civil.YearMonth) classified {
 		reviewed := t.ReviewedAt != nil
 		if t.Amount > 0 && t.Bucket == "savings" && kind == "tracked" {
 			// a deposit into a savings account verifies planned savings (S7)
-			if t.Month == ym {
-				seq++
-				out.outflows = append(out.outflows, budget.Outflow{ID: t.ID, Seq: seq, Date: t.PostedOn, Bucket: budget.BucketSavings, Amount: t.Amount})
-			}
+			seqs[t.Month]++
+			c := at(t.Month)
+			c.outflows = append(c.outflows, budget.Outflow{ID: t.ID, Seq: seqs[t.Month], Date: t.PostedOn, Bucket: budget.BucketSavings, Amount: t.Amount})
 			continue
 		}
 		if t.Amount > 0 || t.Bucket == "income" {
 			month, counts, provisional := s.depositMonth(d, t, reviewed)
-			if month != ym {
-				continue
-			}
+			c := at(month)
 			if counts {
-				out.income = append(out.income, budget.IncomeItem{ID: t.ID, Amount: t.Amount, Type: t.CategoryID, Provisional: provisional})
+				c.income = append(c.income, budget.IncomeItem{ID: t.ID, Amount: t.Amount, Type: t.CategoryID, Provisional: provisional})
 			} else if t.Amount > 0 && !reviewed && t.Bucket != "neutral" {
-				out.held += t.Amount
+				c.held += t.Amount
 			}
 			continue
 		}
-		if t.Month != ym {
-			continue
-		}
-		seq++
-		s.outflow(&out, seq, t, kind, t.Bucket, t.Amount, t.ID, d.itemFor(t, t.Month))
+		seqs[t.Month]++
+		s.outflow(at(t.Month), seqs[t.Month], t, kind, t.Bucket, t.Amount, t.ID, d.itemFor(t, t.Month))
 	}
-	return out
+	return all
 }
 
 // depositMonth decides whether an inflow (or a reversal) counts and in which month (S3, S4).
@@ -476,14 +609,29 @@ func (s *Service) outflow(out *classified, seq int64, t ledger.Txn, kind, bucket
 // lines builds the engine's fixed lines from recurring items (S5, S6, S19.9).
 func (s *Service) lines(d *data, ym civil.YearMonth) budget.FixedLines {
 	in := recurring.LineInputs{Home: s.Home, LastActual: map[string]money.Cents{}, Paid: map[string]int{}}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.paid == nil {
+		d.paid = map[string][]ledger.Txn{}
+		for _, it := range d.items {
+			if it.Kind == recurrence.ItemIncome {
+				continue
+			}
+			for _, t := range d.txns {
+				if !t.Hidden && !t.Pending && t.Amount < 0 && d.matches(it, t) {
+					d.paid[it.ID] = append(d.paid[it.ID], t)
+				}
+			}
+		}
+	}
 	cutoff := ym.First()
 	for _, it := range d.items {
 		if it.Kind == recurrence.ItemIncome {
 			continue
 		}
 		var lastDate civil.Date
-		for _, t := range d.txns {
-			if t.Hidden || t.Pending || t.Amount >= 0 || !t.PostedOn.Before(cutoff) || !d.matches(it, t) {
+		for _, t := range d.paid[it.ID] {
+			if !t.PostedOn.Before(cutoff) {
 				continue
 			}
 			in.Paid[it.ID]++

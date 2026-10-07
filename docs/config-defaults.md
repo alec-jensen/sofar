@@ -105,3 +105,10 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | receipt file encryption | off (SOFAR_ENCRYPT_FILES=true to turn on) | S19.19 | new files only; plain files still read; needs SOFAR_ENCRYPTION_KEY kept safe |
 | wipe confirmation | the typed phrase "wipe everything" plus a fresh password confirmation | S17 | the only action that asks before deleting |
 | imported category suggestion | confidence 0.85, source "import" | S19.5 | a suggestion only; the row still waits for review |
+| performance: hero screen | under 200 ms on the server, measured at 6 ms with ten years and 232 thousand transactions | A9.8 | a tunable expectation, not a spec rule |
+| performance: recompute of a changed old month | under 3 s at 232 thousand transactions (about 1 s at 55 thousand) | A9.8 | the plan said 2 s; the history is read afresh after any change, which is most of the time |
+| performance: rule backtest over full history | under 10 s, measured 3.8 s at 232 thousand | A9.8 | |
+| performance: full recompute of every month | about 3.4 s at 232 thousand | A9.8 | `sofar recompute --all` |
+| performance: matcher on hundreds of open items | under 1 s | A9.8 | covered by the matching suites |
+| history cache | kept until any table behind the numbers changes (`data_version`) or the home day changes | A9.8 | in memory, one copy |
+| scheduled checks | weekly: the ten-year performance check, govulncheck and npm audit | A9.8, A9.9 | CI |

@@ -76,7 +76,7 @@ func (s *Service) loadTxns(ctx context.Context, q events.DBTX) (*txnSet, error) 
 	cursor := ""
 	var all []ledger.Txn
 	for {
-		page, err := s.Ledger.View(ctx, ledger.Filter{Limit: 1000, Cursor: cursor})
+		page, err := s.Ledger.View(ctx, ledger.Filter{Limit: 0, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}

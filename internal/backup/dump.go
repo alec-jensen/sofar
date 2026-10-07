@@ -22,7 +22,7 @@ var excluded = map[string]bool{
 	"users": true, "sessions": true, "recovery_codes": true, "api_tokens": true, "webhook_deliveries": true,
 	"idempotency_keys": true, "jobs": true, "login_history": true, "trusted_devices": true, "passkeys": true,
 	"push_subscriptions": true, "month_snapshots": true, "dirty_months": true, "fx_rates": true,
-	"goose_db_version": true, "grove_state": true, "audit_log": true, "assistant_audit": true,
+	"goose_db_version": true, "grove_state": true, "audit_log": true, "assistant_audit": true, "data_version": true,
 }
 
 // derived tables are emptied on restore and wipe so nothing stale survives, and rebuilt by a recompute.

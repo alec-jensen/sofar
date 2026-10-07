@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -166,8 +167,10 @@ func (s *Service) View(ctx context.Context, f Filter) (Page, error) {
 			ym := civil.DateOf(*monthOverride).Month()
 			t.MonthOverride = &ym
 		}
-		if err = json.Unmarshal(tags, &t.Tags); err != nil {
-			return Page{}, err
+		if string(tags) != "[]" { // almost every row has no tags; skip parsing the empty list
+			if err = json.Unmarshal(tags, &t.Tags); err != nil {
+				return Page{}, err
+			}
 		}
 		t.Month = s.resolveMonth(t)
 		if f.Month != nil && t.Month != *f.Month {
@@ -230,10 +233,16 @@ func (s *Service) attachSplits(ctx context.Context, txns []Txn) error {
 		ids[i] = t.ID
 		index[t.ID] = i
 	}
-	rows, err := s.DB.QueryContext(ctx, `
-		SELECT sp.raw_txn_id, sp.part_no, sp.amount, sp.category_id, g.bucket, to_json(sp.tags), sp.note
-		FROM txn_splits sp JOIN categories c ON c.id = sp.category_id JOIN category_groups g ON g.id = c.group_id
-		WHERE sp.raw_txn_id = ANY($1::uuid[]) ORDER BY sp.raw_txn_id, sp.part_no`, textArray(ids))
+	// splits are rare, so for a big page it is cheaper to read them all than to send every id back to the database
+	var rows *sql.Rows
+	var err error
+	const sel = `SELECT sp.raw_txn_id, sp.part_no, sp.amount, sp.category_id, g.bucket, to_json(sp.tags), sp.note
+		FROM txn_splits sp JOIN categories c ON c.id = sp.category_id JOIN category_groups g ON g.id = c.group_id`
+	if len(ids) > 2000 {
+		rows, err = s.DB.QueryContext(ctx, sel+` ORDER BY sp.raw_txn_id, sp.part_no`)
+	} else {
+		rows, err = s.DB.QueryContext(ctx, sel+` WHERE sp.raw_txn_id = ANY($1::uuid[]) ORDER BY sp.raw_txn_id, sp.part_no`, textArray(ids))
+	}
 	if err != nil {
 		return err
 	}
@@ -246,11 +255,15 @@ func (s *Service) attachSplits(ctx context.Context, txns []Txn) error {
 		if err = rows.Scan(&id, &p.PartNo, &amount, &p.CategoryID, &p.Bucket, &tags, &p.Note); err != nil {
 			return err
 		}
+		pos, known := index[id]
+		if !known {
+			continue
+		}
 		p.Amount = money.Cents(amount)
 		if err = json.Unmarshal(tags, &p.Tags); err != nil {
 			return err
 		}
-		txns[index[id]].Splits = append(txns[index[id]].Splits, p)
+		txns[pos].Splits = append(txns[pos].Splits, p)
 	}
 	return rows.Err()
 }

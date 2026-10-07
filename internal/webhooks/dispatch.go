@@ -50,6 +50,9 @@ func (s *Service) loadCursors(ctx context.Context) cursors {
 }
 
 func (s *Service) saveCursors(ctx context.Context, c cursors) error {
+	if s.loadCursors(ctx) == c {
+		return nil // nothing moved: do not write, so a quiet minute leaves the database alone
+	}
 	raw, _ := json.Marshal(c)
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES ('webhook_cursors',$1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`, raw)
 	return err

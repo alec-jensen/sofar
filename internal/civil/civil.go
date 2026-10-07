@@ -63,8 +63,28 @@ func (d Date) Weekday() time.Weekday { return d.utc().Weekday() }
 func (d Date) AddDays(n int) Date { return DateOf(d.utc().AddDate(0, 0, n)) }
 
 // DaysSince returns the number of days from o to d (negative if d is earlier).
-func (d Date) DaysSince(o Date) int {
-	return int(d.utc().Sub(o.utc()) / (24 * time.Hour))
+func (d Date) DaysSince(o Date) int { return daysFromCivil(d) - daysFromCivil(o) }
+
+// daysFromCivil is the number of days from 1970-01-01 to d in the proleptic Gregorian calendar (Howard Hinnant's
+// algorithm). It is plain integer arithmetic, so differences of dates need no time zone and no allocation.
+func daysFromCivil(d Date) int {
+	y, m := d.Y, int(d.M)
+	if m <= 2 {
+		y--
+	}
+	era := y
+	if era < 0 {
+		era -= 399
+	}
+	era /= 400
+	yoe := y - era*400
+	mp := m + 9
+	if m > 2 {
+		mp = m - 3
+	}
+	doy := (153*mp+2)/5 + d.D - 1
+	doe := yoe*365 + yoe/4 - yoe/100 + doy
+	return era*146097 + doe - 719468
 }
 
 // Compare returns -1, 0 or 1.

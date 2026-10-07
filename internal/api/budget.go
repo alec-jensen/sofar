@@ -13,7 +13,6 @@ import (
 	"github.com/alec-jensen/sofar/internal/civil"
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/httpx"
-	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/money"
 )
 
@@ -90,16 +89,12 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 	if f, err := s.Recompute.Forecast(r.Context(), s.DB, ym); err == nil {
 		d.PlanSoFar, d.PlanExpected = int64(f.SoFar), int64(f.Expected)
 	}
-	page, err := s.Ledger.View(r.Context(), ledger.Filter{Month: &ym})
+	n, err := s.Recompute.UnreviewedIn(r.Context(), ym)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	for _, t := range page.Items {
-		if !t.Pending && t.ReviewedAt == nil {
-			d.UnreviewedCount++
-		}
-	}
+	d.UnreviewedCount = n
 	if cc, err := s.Cash.Check(r.Context(), s.DB, money.Cents(d.SpendLeft)); err == nil && cc.Amber {
 		d.CashCheck = &cashCheckDTO{Amber: true, Free: int64(cc.Free)}
 	}

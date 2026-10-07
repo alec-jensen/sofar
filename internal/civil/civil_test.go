@@ -1,6 +1,7 @@
 package civil
 
 import (
+	"math/rand"
 	"testing"
 	"time"
 
@@ -219,4 +220,21 @@ func TestCivil_AddDaysRoundTrip(t *testing.T) {
 			t.Fatalf("DaysSince disagrees with AddDays for %v %d", start, n)
 		}
 	})
+}
+
+func TestDaysSinceMatchesTheCalendar(t *testing.T) {
+	r := rand.New(rand.NewSource(7))
+	rd := func() Date {
+		return DateOf(time.Date(1900+r.Intn(400), time.Month(1+r.Intn(12)), 1+r.Intn(28), 0, 0, 0, 0, time.UTC).AddDate(0, 0, r.Intn(31)))
+	}
+	for i := 0; i < 20000; i++ {
+		a, b := rd(), rd()
+		want := int((a.utc().Unix() - b.utc().Unix()) / 86400)
+		if got := a.DaysSince(b); got != want {
+			t.Fatalf("%v since %v: got %d want %d", a, b, got, want)
+		}
+	}
+	if (Date{Y: 2026, M: 3, D: 1}).DaysSince(Date{Y: 2026, M: 2, D: 28}) != 1 || (Date{Y: 2024, M: 3, D: 1}).DaysSince(Date{Y: 2024, M: 2, D: 28}) != 2 {
+		t.Fatal("leap years")
+	}
 }

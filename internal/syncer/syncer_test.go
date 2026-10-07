@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
@@ -380,4 +381,56 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+type failingTransport struct{ err error }
+
+func (f failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+// A9.5: a bank that times out leaves what was already stored alone, and the next pull picks up where it should without
+// duplicating anything.
+func TestA9_5_ProviderTimeoutKeepsDataAndRetryDuplicatesNothing(t *testing.T) {
+	e := setup(t)
+	e.account(e.txn("a", 3, "-10.00"), e.txn("b", 2, "-20.00"))
+	e.connect()
+	before := e.count(`SELECT count(*) FROM raw_transactions`)
+	if before != 2 {
+		t.Fatalf("%d", before)
+	}
+	good := e.svc.HTTP
+	e.svc.HTTP = &http.Client{Transport: failingTransport{context.DeadlineExceeded}}
+	e.now = e.now.Add(2 * time.Hour)
+	if _, _, err := e.svc.Manual(context.Background()); err == nil {
+		t.Fatal("a timeout is reported")
+	}
+	if e.count(`SELECT count(*) FROM raw_transactions`) != before {
+		t.Fatal("a failed pull changes nothing")
+	}
+	e.svc.HTTP = good
+	e.fake.Accounts[0].Txns = append(e.fake.Accounts[0].Txns, e.txn("c", 1, "-5.00"))
+	e.now = e.now.Add(2 * time.Hour)
+	if _, _, err := e.svc.Manual(context.Background()); err != nil {
+		t.Fatalf("the next pull works: %v", err)
+	}
+	if e.count(`SELECT count(*) FROM raw_transactions`) != 3 {
+		t.Fatal("the new row arrived once and the old rows were not doubled")
+	}
+}
+
+// A9.5: if the clock jumps backwards (a bad NTP step, a restored VM), the manual-sync cooldown and daily cap still hold.
+func TestA9_5_ClockMovingBackwardsNeverWeakensTheCooldown(t *testing.T) {
+	e := setup(t)
+	e.account(e.txn("a", 3, "-10.00"))
+	e.connect()
+	ctx := context.Background()
+	if _, _, err := e.svc.Manual(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(-3 * time.Hour)
+	if _, _, err := e.svc.Manual(ctx); err == nil {
+		t.Fatal("a clock that went back must not open the cooldown")
+	}
+	if e.count(`SELECT count(*) FROM raw_transactions`) != 1 {
+		t.Fatal("and nothing was duplicated")
+	}
 }

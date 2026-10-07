@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/alec-jensen/sofar/internal/budget"
@@ -51,6 +52,13 @@ type Service struct {
 	Ledger *ledger.Service
 	Home   *time.Location
 	Now    func() time.Time
+
+	// The history read for a recompute is kept while nothing it reads has changed (see data_version), so the hero
+	// screen and the forecast do not load ten years of transactions on every request (A9.8).
+	mu        sync.Mutex
+	cacheFP   string
+	cache     *data
+	lastRunFP string // the fingerprint at the start of the last recompute that finished
 }
 
 // New builds a Service and registers its event payloads.
@@ -190,6 +198,19 @@ func ownHash(in budget.MonthInputs) string {
 // forward from the earliest of them. Dirty marks from triggers are honored too.
 func (s *Service) run(ctx context.Context, all bool, from *civil.YearMonth) (Result, error) {
 	var res Result
+	// nothing a recompute reads has changed since the last one finished, and it is the same day: there is nothing to do
+	fp, fpErr := s.fingerprint(ctx)
+	if !all && from == nil && fpErr == nil {
+		s.mu.Lock()
+		same := s.lastRunFP == fp
+		s.mu.Unlock()
+		if same {
+			var dirty bool
+			if s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM dirty_months)`).Scan(&dirty) == nil && !dirty {
+				return res, nil
+			}
+		}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return res, err
@@ -206,7 +227,7 @@ func (s *Service) run(ctx context.Context, all bool, from *civil.YearMonth) (Res
 	if current.Before(first) {
 		current = first
 	}
-	d, err := s.load(ctx, tx)
+	d, err := s.loadCached(ctx)
 	if err != nil {
 		return res, err
 	}
@@ -289,7 +310,15 @@ func (s *Service) run(ctx context.Context, all bool, from *civil.YearMonth) (Res
 	if _, err = tx.ExecContext(ctx, `DELETE FROM dirty_months`); err != nil {
 		return res, err
 	}
-	return res, tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return res, err
+	}
+	if fpErr == nil {
+		s.mu.Lock()
+		s.lastRunFP = fp
+		s.mu.Unlock()
+	}
+	return res, nil
 }
 
 // snapshotsCurrent reports whether every month in [first, current] has a snapshot of this engine version.

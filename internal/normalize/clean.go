@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -70,6 +71,42 @@ var (
 
 // Clean breaks a bank description into merchant name, key, processor and store number.
 func Clean(raw string) Cleaned {
+	if c, ok := cleanCache.get(raw); ok {
+		return c
+	}
+	c := clean(raw)
+	cleanCache.put(raw, c)
+	return c
+}
+
+// cleanCache remembers recent results. Bank descriptions repeat constantly (the same merchants, month after month), and
+// Clean is a pure function of the string, so a rule backtest over ten years cleans each distinct description once.
+var cleanCache = &memo{m: map[string]Cleaned{}}
+
+const cleanCacheMax = 100000
+
+type memo struct {
+	mu sync.RWMutex
+	m  map[string]Cleaned
+}
+
+func (c *memo) get(k string) (Cleaned, bool) {
+	c.mu.RLock()
+	v, ok := c.m[k]
+	c.mu.RUnlock()
+	return v, ok
+}
+
+func (c *memo) put(k string, v Cleaned) {
+	c.mu.Lock()
+	if len(c.m) >= cleanCacheMax {
+		c.m = map[string]Cleaned{} // simple and bounded: start over
+	}
+	c.m[k] = v
+	c.mu.Unlock()
+}
+
+func clean(raw string) Cleaned {
 	s := Sanitize(raw)
 	c := Cleaned{Raw: s}
 	for _, p := range processors {

@@ -106,7 +106,7 @@ func TestS19_25_SettleRunsWithOnlySelectOnBudgetTables(t *testing.T) {
 	ctx := context.Background()
 	// a role that can read everything and write only the play tables
 	for _, q := range []string{
-		`CREATE ROLE play_ro NOLOGIN`,
+		`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'play_ro') THEN CREATE ROLE play_ro NOLOGIN; END IF; END $$`, // roles belong to the cluster, so a second run finds the first one's
 		`GRANT USAGE ON SCHEMA public TO play_ro`,
 		`GRANT SELECT ON ALL TABLES IN SCHEMA public TO play_ro`,
 	} {
