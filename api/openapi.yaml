@@ -1505,6 +1505,57 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Obj" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/timeline:
+    get:
+      tags: [cash]
+      summary: projected cash for the next days, with the shortfall if there is one
+      operationId: timeline
+      security: [{ session: [] }]
+      parameters:
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 7, maximum: 120 } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cash/cards:
+    get:
+      tags: [cash]
+      summary: credit cards with their statement, due date and utilization
+      operationId: listCards
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cash/cards/{id}:
+    put:
+      tags: [cash]
+      summary: enter what you know about a card
+      operationId: putCard
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Obj" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/settings/cash-buffer:
+    put:
+      tags: [cash]
+      summary: the cushion below which a shortfall alert fires
+      operationId: putBuffer
+      security: [{ session: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Obj" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/scenarios:
+    post:
+      tags: [cash]
+      summary: compare what-ifs side by side; writes nothing
+      operationId: runScenarios
+      security: [{ session: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Obj" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/imports:
     post:
       tags: [imports]
@@ -2307,6 +2358,11 @@ components:
         application/json:
           schema: { type: object, additionalProperties: false }
   responses:
+    ObjOk:
+      description: ok
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Obj" }
     NotificationPrefs:
       description: ok
       content:
@@ -2728,7 +2784,7 @@ components:
     Home:
       type: object
       additionalProperties: false
-      required: [month, spend_left, per_day, last_day_extra, learning, partial, overcommitted, uncategorized, stale, data_as_of, unreviewed_count, has_data, held_deposits, plan_so_far, plan_expected]
+      required: [month, spend_left, per_day, last_day_extra, learning, partial, overcommitted, uncategorized, stale, data_as_of, unreviewed_count, has_data, held_deposits, plan_so_far, plan_expected, cash_check]
       properties:
         month: { type: string }
         spend_left: { type: integer, format: int64, description: "cents; negative when overspent" }
@@ -2745,6 +2801,14 @@ components:
         held_deposits: { type: integer, format: int64, description: "unreviewed deposits kept out of next month's plan" }
         plan_so_far: { type: integer, format: int64 }
         plan_expected: { type: integer, format: int64 }
+        cash_check:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [amber, free]
+          properties:
+            amber: { type: boolean }
+            free: { type: integer, format: int64 }
     Explain:
       type: object
       additionalProperties: false

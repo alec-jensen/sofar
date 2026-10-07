@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/alec-jensen/sofar/internal/accounts"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
+	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
 	"github.com/alec-jensen/sofar/internal/categorize"
 	"github.com/alec-jensen/sofar/internal/counterparties"
@@ -47,6 +48,8 @@ func WithDomain(d Deps) Deps {
 	d.Transfers.Now = d.Recompute.Now
 	d.Matching = matching.New(d.DB, d.Transfers, d.Reimburse)
 	d.Matching.Now = d.Recompute.Now
+	d.Cash = cashflow.New(d.DB, d.Recompute.Home)
+	d.Cash.Now = d.Recompute.Now
 	d.Reminders = reminders.New(d.DB, d.Recompute, nil, d.Recompute.Home)
 	d.Reminders.Now = d.Recompute.Now
 	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)

@@ -13,6 +13,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/accounts"
 	"github.com/alec-jensen/sofar/internal/auth"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
+	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
 	"github.com/alec-jensen/sofar/internal/categorize"
 	"github.com/alec-jensen/sofar/internal/config"
@@ -62,6 +63,7 @@ type Deps struct {
 	Transfers      *transfers.Service
 	Matching       *matching.Service
 	Reminders      *reminders.Service
+	Cash           *cashflow.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
 	Ingest     *ingest.Service
@@ -193,6 +195,11 @@ func (s *server) routes() {
 	m.Handle("DELETE /api/v1/rules/{id}", s.protect(s.idempotent(s.archiveRule)))
 	m.Handle("GET /api/v1/debug/rules/{txn}", s.protect(s.explainTransaction))
 	m.Handle("GET /api/v1/categorization/accuracy", s.protect(s.categorizationAccuracy))
+	m.Handle("GET /api/v1/timeline", s.protect(s.timeline))
+	m.Handle("GET /api/v1/cash/cards", s.protect(s.listCards))
+	m.Handle("PUT /api/v1/cash/cards/{id}", s.protect(s.idempotent(s.putCard)))
+	m.Handle("PUT /api/v1/settings/cash-buffer", s.protect(s.idempotent(s.putBuffer)))
+	m.Handle("POST /api/v1/scenarios", s.protect(s.runScenarios))
 	m.Handle("GET /api/v1/sync/changes", s.protect(s.syncChanges))
 	m.Handle("GET /api/v1/stream", s.protect(s.stream))
 

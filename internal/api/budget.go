@@ -51,6 +51,13 @@ type homeDTO struct {
 	HeldDeposits    int64   `json:"held_deposits"`
 	PlanSoFar       int64   `json:"plan_so_far"`
 	PlanExpected    int64   `json:"plan_expected"`
+	// CashCheck is the amber line (S10): free cash after the known bills and card payments is below spend_left.
+	CashCheck *cashCheckDTO `json:"cash_check"`
+}
+
+type cashCheckDTO struct {
+	Amber bool  `json:"amber"`
+	Free  int64 `json:"free"`
 }
 
 // home is the hero: what is safe to spend, computed from the stored snapshot.
@@ -89,6 +96,9 @@ func (s *server) home(w http.ResponseWriter, r *http.Request) {
 		if !t.Pending && t.ReviewedAt == nil {
 			d.UnreviewedCount++
 		}
+	}
+	if cc, err := s.Cash.Check(r.Context(), s.DB, money.Cents(d.SpendLeft)); err == nil && cc.Amber {
+		d.CashCheck = &cashCheckDTO{Amber: true, Free: int64(cc.Free)}
 	}
 	httpx.Respond(w, d)
 }
