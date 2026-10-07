@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"github.com/alec-jensen/sofar/internal/accounts"
 	"github.com/alec-jensen/sofar/internal/alerts"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
@@ -16,6 +17,8 @@ import (
 	"github.com/alec-jensen/sofar/internal/links"
 	"github.com/alec-jensen/sofar/internal/manual"
 	"github.com/alec-jensen/sofar/internal/matching"
+	"github.com/alec-jensen/sofar/internal/play"
+	"github.com/alec-jensen/sofar/internal/play/pgrepo"
 	"github.com/alec-jensen/sofar/internal/provider"
 	"github.com/alec-jensen/sofar/internal/recap"
 	"github.com/alec-jensen/sofar/internal/receipts"
@@ -71,6 +74,11 @@ func WithDomain(d Deps) Deps {
 	d.Subs.Now = d.Recompute.Now
 	d.Reports = reports.New(d.DB, d.Recompute, d.Recompute.Home)
 	d.Reports.Now = d.Recompute.Now
+	d.Play = play.New(&pgrepo.Repo{DB: d.DB, Drift: func(ctx context.Context) (int, error) {
+		ds, err := d.Health.Drifts(ctx)
+		return len(ds), err
+	}}, d.DB, d.Recompute.Home)
+	d.Play.Now = d.Recompute.Now
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,

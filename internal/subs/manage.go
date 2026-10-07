@@ -312,7 +312,7 @@ func (s *Service) Check(ctx context.Context) error {
 				return err
 			}
 		case x.state == "watching" && !s.today().Before(x.on.AddDays(cancelVerifyDays)):
-			if _, err = s.DB.ExecContext(ctx, `UPDATE cancellations SET state='verified' WHERE id::text=$1`, x.id); err != nil {
+			if _, err = s.DB.ExecContext(ctx, `UPDATE cancellations SET state='verified', verified_on=$2::date WHERE id::text=$1`, x.id, s.today().String()); err != nil {
 				return err
 			}
 		}

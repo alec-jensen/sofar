@@ -22,6 +22,7 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: play
   - name: reports
   - name: subscriptions
   - name: recap
@@ -2234,6 +2235,96 @@ paths:
       summary: read-only hero, per day and review count
       operationId: glance
       security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play:
+    get:
+      tags: [play]
+      summary: the grove, shaped by the dial; off returns only the flag
+      operationId: getPlay
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/settings:
+    put:
+      tags: [play]
+      summary: "set the dial (level, parts, intensity, taper, notifications, rest)"
+      operationId: putPlaySettings
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/reset:
+    post:
+      tags: [play]
+      summary: delete everything the grove has grown
+      operationId: resetPlay
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/settle:
+    post:
+      tags: [play]
+      summary: run the nightly settle now
+      operationId: settlePlay
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/challenges:
+    post:
+      tags: [play]
+      summary: add the owner own challenge for the week
+      operationId: playChallenge
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/challenges/{kind}/done:
+    post:
+      tags: [play]
+      summary: mark an own challenge done
+      operationId: playChallengeDone
+      security: [{ session: [] }]
+      parameters: [{ name: kind, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/season/{ym}:
+    get:
+      tags: [play]
+      summary: the month as a season recap, with no amounts
+      operationId: playSeason
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }]
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }

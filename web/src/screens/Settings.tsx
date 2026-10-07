@@ -1,3 +1,4 @@
+import { PlayDial } from "../play/Grove";
 import { useEffect, useState } from "react";
 import { useResource } from "../data/useResource";
 import { post, put } from "../data/client";
@@ -157,6 +158,7 @@ export default function Settings({ status, onChanged }: { status: AuthStatus; on
     <Page title="settings">
       <Budget />
       <Notifications />
+      <PlayDial />
       <Card title="appearance and privacy">
         <div className="stack">
           <label className="field">

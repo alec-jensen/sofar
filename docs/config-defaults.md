@@ -80,3 +80,12 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | trial detection | first-ever charge up to $5, last 40 days, at a service-like merchant; conversion suggested 30 days out | S19.10 | suggestion only |
 | cancellation grace | a charge more than 3 days after cancelling counts as a charge; 62 quiet days verify | S19.10 | |
 | renewal calendar | next 60 days | S19.10 | |
+| growth diminishing returns | the same action: full for 5, half to 15, a quarter after | S19.25 | per day |
+| growth hard daily cap | 60 | S19.25 | half value from 40 |
+| tended week | 4 tended days (1 to 7) | S19.25 | weeks run Monday to Sunday in home time |
+| freezes | 1 per 4 tended weeks, at most 3 | S19.25 | stop accruing at the cap |
+| streak decay | a quiet week without a freeze removes a quarter, rounded down | S19.25 | the longest is kept |
+| clean books hidden share | withheld above 15% of the month hidden | S19.25 | silently |
+| quests per week | 3 | S19.25 | |
+| fluency tiers | learning below 70, getting 70, good 85, fluent 90, native 95 (at least 20 suggested labels in 30 days) | S19.25 | |
+| celebration intensity | 2 (0 to 3), taper on | S19.25 | 0 or reduced motion means no animation |

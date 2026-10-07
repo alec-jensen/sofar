@@ -187,3 +187,8 @@ label.field { display: grid; gap: 4px; font-size: 0.9rem; }
 .palette li { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 10px; cursor: pointer; min-block-size: var(--tap); }
 .palette-on { background: var(--surface-2); }
 kbd { font: inherit; font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-2); }
+
+/* the grove */
+.grove-art { inline-size: 100%; block-size: auto; border-radius: 18px; }
+.grove-animate circle, .grove-animate ellipse { transition: r 0.6s ease, opacity 0.6s ease; }
+@media (prefers-reduced-motion: reduce) { .grove-animate * { transition: none !important; } }

@@ -19,6 +19,7 @@ import { Buy, Insights, Onboarding } from "../screens/Other";
 import Add from "../screens/Add";
 import Search from "../screens/Search";
 import Palette from "./Palette";
+import Grove from "../play/Grove";
 
 const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
   { screen: "home", label: "home", icon: HomeIcon },
@@ -28,6 +29,7 @@ const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
 ];
 const MORE: { screen: Screen; label: string }[] = [
   { screen: "search", label: "search and bulk edit" },
+  { screen: "grove", label: "grove" },
   { screen: "add", label: "add a transaction" },
   { screen: "uncategorized", label: "uncategorized" },
   { screen: "cover", label: "cover an overspend" },
@@ -144,6 +146,7 @@ function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => vo
     onboarding: <Onboarding />,
     buy: <Buy />,
     add: <Add shared={shared?.text} />,
+    grove: <Grove />,
     search: <Search key={param} initial={decodeURIComponent(param)} />,
   }[screen];
   const review = count.data?.review_count ?? 0;

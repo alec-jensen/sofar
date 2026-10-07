@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/play"
 	"github.com/alec-jensen/sofar/internal/recap"
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/reports"
@@ -79,6 +80,7 @@ type Deps struct {
 	Recap          *recap.Service
 	Subs           *subs.Service
 	Reports        *reports.Service
+	Play           *play.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -258,6 +260,13 @@ func (s *server) routes() {
 	m.Handle("GET /api/v1/dashboard", s.protect(s.getDashboard))
 	m.Handle("PUT /api/v1/dashboard", s.protect(s.idempotent(s.putDashboard)))
 	m.Handle("GET /api/v1/glance", s.protect(s.glance))
+	m.Handle("GET /api/v1/play", s.protect(s.getPlay))
+	m.Handle("PUT /api/v1/play/settings", s.protect(s.idempotent(s.putPlaySettings)))
+	m.Handle("POST /api/v1/play/reset", s.protect(s.idempotent(s.resetPlay)))
+	m.Handle("POST /api/v1/play/settle", s.protect(s.idempotent(s.settlePlay)))
+	m.Handle("POST /api/v1/play/challenges", s.protect(s.idempotent(s.playChallenge)))
+	m.Handle("POST /api/v1/play/challenges/{kind}/done", s.protect(s.idempotent(s.playChallengeDone)))
+	m.Handle("GET /api/v1/play/season/{ym}", s.protect(s.playSeason))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))
