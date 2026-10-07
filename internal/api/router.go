@@ -10,6 +10,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/search"
 	"github.com/alec-jensen/sofar/internal/splits"
+	"github.com/alec-jensen/sofar/internal/subs"
 	"net/http"
 	"time"
 
@@ -75,6 +76,7 @@ type Deps struct {
 	Search         *search.Service
 	Splits         *splits.Service
 	Recap          *recap.Service
+	Subs           *subs.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -224,6 +226,23 @@ func (s *server) routes() {
 	m.Handle("GET /api/v1/months/{ym}/recap", s.protect(s.monthRecap))
 	m.Handle("GET /api/v1/months/{ym}/recap.svg", s.protect(s.monthRecapImage))
 	m.Handle("GET /api/v1/years/{year}/review", s.protect(s.yearReview))
+	m.Handle("GET /api/v1/subscriptions/overview", s.protect(s.subsOverview))
+	m.Handle("GET /api/v1/trials", s.protect(s.listTrials))
+	m.Handle("POST /api/v1/trials", s.protect(s.idempotent(s.createTrial)))
+	m.Handle("GET /api/v1/trials/detect", s.protect(s.detectTrials))
+	m.Handle("POST /api/v1/trials/{id}/state", s.protect(s.idempotent(s.setTrialState)))
+	m.Handle("GET /api/v1/cancellations", s.protect(s.listCancellations))
+	m.Handle("POST /api/v1/cancellations", s.protect(s.idempotent(s.createCancellation)))
+	m.Handle("POST /api/v1/cancellations/check", s.protect(s.idempotent(s.checkCancellations)))
+	m.Handle("POST /api/v1/cancellations/{id}/close", s.protect(s.idempotent(s.closeCancellation)))
+	m.Handle("GET /api/v1/cancel-guide", s.protect(s.listGuides))
+	m.Handle("PUT /api/v1/cancel-guide/{name}", s.protect(s.idempotent(s.putGuide)))
+	m.Handle("DELETE /api/v1/cancel-guide/{name}", s.protect(s.idempotent(s.deleteGuide)))
+	m.Handle("POST /api/v1/negotiations/toolkit", s.protect(s.negotiationToolkit))
+	m.Handle("GET /api/v1/negotiations", s.protect(s.listNegotiations))
+	m.Handle("POST /api/v1/negotiations", s.protect(s.idempotent(s.startNegotiation)))
+	m.Handle("POST /api/v1/negotiations/{id}/close", s.protect(s.idempotent(s.closeNegotiation)))
+	m.Handle("GET /api/v1/goals/{id}/projection", s.protect(s.goalProjection))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

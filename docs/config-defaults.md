@@ -76,3 +76,7 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | learned tag suggestion | 3 earlier transactions at the merchant, at least 70% carry it | S19.6 | |
 | order itemization | charge within 14 days after the order, exact sum, up to 16 orders | S19.6 | ambiguous sums ask |
 | OCR sidecar | off | S19.6 | owner sets the address; private addresses need an explicit allow |
+| price increase memory | 3% or more and held for two charges (or the latest charge) | S19.10 | |
+| trial detection | first-ever charge up to $5, last 40 days, at a service-like merchant; conversion suggested 30 days out | S19.10 | suggestion only |
+| cancellation grace | a charge more than 3 days after cancelling counts as a charge; 62 quiet days verify | S19.10 | |
+| renewal calendar | next 60 days | S19.10 | |

@@ -63,7 +63,7 @@ func TestS19_8_RecapMatchesSnapshot(t *testing.T) {
 	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
 	c.seedMonths(acct)
 	c.must("GET", "/api/v1/months/2026-09/recap", "", 404) // not computed yet
-	c.must("GET", "/api/v1/home", "", 200)                  // computes
+	c.must("GET", "/api/v1/home", "", 200)                 // computes
 	r := c.must("GET", "/api/v1/months/2026-09/recap", "", 200)
 	if r["plan"] == nil || r["spent"] != float64(11000) || r["income"] != float64(400000) {
 		t.Fatalf("the recap's numbers are the month's own: %v", r)

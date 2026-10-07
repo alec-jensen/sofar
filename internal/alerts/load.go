@@ -208,19 +208,9 @@ func (l *Loader) Load(ctx context.Context) (Snapshot, error) {
 		s.LastGoodSync = &ok.Time
 	}
 
-	// trials and the cash timeline
-	trs, err := l.DB.QueryContext(ctx, `SELECT id::text, name, converts_on, amount FROM trials WHERE state='active'`)
-	if err == nil {
-		for trs.Next() {
-			var t Trial
-			var c time.Time
-			var a int64
-			trs.Scan(&t.ID, &t.Name, &c, &a)
-			t.ConvertsOn, t.Amount = civil.DateOf(c), money.Cents(a)
-			s.Trials = append(s.Trials, t)
-		}
-		trs.Close()
-	}
+	// trials, cancelled-but-charged, and the cash timeline
+	s.Trials = LoadTrials(ctx, l.DB)
+	s.CancelledCharges = LoadCancelledCharges(ctx, l.DB)
 	if _, res, err := l.Cash.Timeline(ctx, l.DB, 60); err == nil && res.Shortfall != nil && res.Shortfall.Sure {
 		d := res.Shortfall.Date
 		s.ShortfallDate, s.ShortfallCause = &d, res.Shortfall.Cause
@@ -238,4 +228,44 @@ func (l *Loader) deposited(txns []Txn, near civil.Date, amount money.Cents) bool
 		}
 	}
 	return false
+}
+
+// LoadTrials reads the trials still waiting to convert.
+func LoadTrials(ctx context.Context, db *sql.DB) []Trial {
+	var out []Trial
+	rows, err := db.QueryContext(ctx, `SELECT id::text, name, converts_on, amount FROM trials WHERE state='active' ORDER BY converts_on, id`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var t Trial
+		var c time.Time
+		var a int64
+		if rows.Scan(&t.ID, &t.Name, &c, &a) == nil {
+			t.ConvertsOn, t.Amount = civil.DateOf(c), money.Cents(a)
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// LoadCancelledCharges reads cancellations that were charged again.
+func LoadCancelledCharges(ctx context.Context, db *sql.DB) []CancelCharge {
+	var out []CancelCharge
+	rows, err := db.QueryContext(ctx, `SELECT id::text, name, last_charge_on, coalesce(last_charge_amount,0) FROM cancellations WHERE state='charged' AND last_charge_on IS NOT NULL ORDER BY last_charge_on, id`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c CancelCharge
+		var on time.Time
+		var a int64
+		if rows.Scan(&c.ID, &c.Name, &on, &a) == nil {
+			c.On, c.Amount = civil.DateOf(on), money.Cents(a)
+			out = append(out, c)
+		}
+	}
+	return out
 }

@@ -40,6 +40,7 @@ var Catalog = []Def{
 	{ID: "duplicate_suspected", Name: "duplicate suspected", Group: "data", Severity: Warn},
 	{ID: "price_increase", Name: "subscription price increase", Group: "bills", Threshold: 300, Unit: "basis points", Severity: Warn},
 	{ID: "new_recurring", Name: "new recurring detected", Group: "bills", Severity: Info},
+	{ID: "cancelled_charged", Name: "charged after cancelling", Group: "bills", Severity: Warn},
 	{ID: "trial_converting", Name: "trial converting", Group: "bills", Threshold: 3, Unit: "days", Severity: Warn},
 	{ID: "fees", Name: "overdraft, late, annual and interest fees", Group: "spending", Severity: Warn},
 	{ID: "bill_due_reserve_short", Name: "bill due soon with money short", Group: "bills", Threshold: 5, Unit: "days", Severity: Warn},

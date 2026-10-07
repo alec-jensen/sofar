@@ -64,17 +64,25 @@ type Trial struct {
 	Amount     money.Cents
 }
 
+// CancelCharge is a charge that arrived after a subscription was cancelled.
+type CancelCharge struct {
+	ID, Name string
+	On       civil.Date
+	Amount   money.Cents
+}
+
 // Snapshot is everything the detectors read. It is built once per run.
 type Snapshot struct {
-	Now         time.Time
-	Today       civil.Date
-	Buffer      money.Cents
-	Accounts    []Account
-	Txns        []Txn // the last 120 days, newest last
-	Signals     []ItemSignal
-	Goals       []Goal
-	Receivables []Receivable
-	Trials      []Trial
+	Now              time.Time
+	Today            civil.Date
+	Buffer           money.Cents
+	Accounts         []Account
+	Txns             []Txn // the last 120 days, newest last
+	Signals          []ItemSignal
+	Goals            []Goal
+	Receivables      []Receivable
+	Trials           []Trial
+	CancelledCharges []CancelCharge
 
 	// plan state for this month
 	OverspendOpen       money.Cents
@@ -228,6 +236,14 @@ var Detectors = map[string]Detector{
 			return nil
 		}
 		return []Candidate{{AlertID: "new_recurring", Key: fmt.Sprintf("recurring:%s:%d", s.Today.Month(), s.NewRecurring), Title: "something looks recurring", Body: fmt.Sprintf("%d charges repeat. confirm them in bills", s.NewRecurring), Severity: Info}}
+	},
+	"cancelled_charged": func(s Snapshot, _ int64) []Candidate {
+		var out []Candidate
+		for _, c := range s.CancelledCharges {
+			out = append(out, Candidate{AlertID: "cancelled_charged", Key: "cancelled:" + c.ID + ":" + c.On.String(), Title: "charged after cancelling",
+				Body: fmt.Sprintf("%s charged %s on %s, after you cancelled it", c.Name, cents(c.Amount), c.On), Severity: Warn, Ref: c.ID})
+		}
+		return out
 	},
 	"trial_converting": func(s Snapshot, th int64) []Candidate {
 		var out []Candidate

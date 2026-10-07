@@ -22,6 +22,7 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: subscriptions
   - name: recap
   - name: splits
   - name: receipts
@@ -1894,6 +1895,208 @@ paths:
       operationId: yearReview
       security: [{ session: [] }]
       parameters: [{ name: year, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/subscriptions/overview:
+    get:
+      tags: [subscriptions]
+      summary: annualized cost, price history, renewals and duplicate services
+      operationId: subsOverview
+      security: [{ session: [] }]
+      parameters: [{ name: days, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trials:
+    get:
+      tags: [subscriptions]
+      summary: trials
+      operationId: listTrials
+      security: [{ session: [] }]
+      parameters: [{ name: all, in: query, schema: { type: boolean } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [subscriptions]
+      summary: mark a trial
+      operationId: createTrial
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trials/detect:
+    get:
+      tags: [subscriptions]
+      summary: charges that look like a trial starting; suggestions only
+      operationId: detectTrials
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/trials/{id}/state:
+    post:
+      tags: [subscriptions]
+      summary: mark a trial converted or cancelled
+      operationId: setTrialState
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cancellations:
+    get:
+      tags: [subscriptions]
+      summary: cancellations being verified
+      operationId: listCancellations
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [subscriptions]
+      summary: start watching a cancelled subscription
+      operationId: createCancellation
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cancellations/check:
+    post:
+      tags: [subscriptions]
+      summary: look for charges after cancelling now
+      operationId: checkCancellations
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cancellations/{id}/close:
+    post:
+      tags: [subscriptions]
+      summary: stop watching one
+      operationId: closeCancellation
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cancel-guide:
+    get:
+      tags: [subscriptions]
+      summary: the cancel guide the owner keeps
+      operationId: listGuides
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/cancel-guide/{name}:
+    put:
+      tags: [subscriptions]
+      summary: save a guide entry
+      operationId: putGuide
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [subscriptions]
+      summary: remove a guide entry
+      operationId: deleteGuide
+      security: [{ session: [] }]
+      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/negotiations/toolkit:
+    post:
+      tags: [subscriptions]
+      summary: talking points and a letter, written locally
+      operationId: negotiationToolkit
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/negotiations:
+    get:
+      tags: [subscriptions]
+      summary: attempts and the savings that stuck
+      operationId: listNegotiations
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [subscriptions]
+      summary: record that an attempt started
+      operationId: startNegotiation
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/negotiations/{id}/close:
+    post:
+      tags: [subscriptions]
+      summary: record the outcome
+      operationId: closeNegotiation
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/goals/{id}/projection:
+    get:
+      tags: [subscriptions]
+      summary: when a goal finishes, with a what-if; changes nothing
+      operationId: goalProjection
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: extra, in: query, schema: { type: integer } }, { name: lump, in: query, schema: { type: integer } }]
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }

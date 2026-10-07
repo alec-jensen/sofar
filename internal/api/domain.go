@@ -26,6 +26,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/search"
 	"github.com/alec-jensen/sofar/internal/splits"
+	"github.com/alec-jensen/sofar/internal/subs"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
@@ -65,6 +66,8 @@ func WithDomain(d Deps) Deps {
 	d.Splits = splits.New(d.DB, d.Ledger, d.Links)
 	d.Splits.Now = d.Recompute.Now
 	d.Recap = recap.New(d.DB, d.Recompute, d.Ledger)
+	d.Subs = subs.New(d.DB, d.Recurring, d.Recompute.Home)
+	d.Subs.Now = d.Recompute.Now
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,
