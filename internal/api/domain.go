@@ -8,6 +8,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/categorize"
 	"github.com/alec-jensen/sofar/internal/counterparties"
 	"github.com/alec-jensen/sofar/internal/events"
+	"github.com/alec-jensen/sofar/internal/health"
 	"github.com/alec-jensen/sofar/internal/importer"
 	"github.com/alec-jensen/sofar/internal/ingest"
 	"github.com/alec-jensen/sofar/internal/ledger"
@@ -50,6 +51,8 @@ func WithDomain(d Deps) Deps {
 	d.Matching.Now = d.Recompute.Now
 	d.Cash = cashflow.New(d.DB, d.Recompute.Home)
 	d.Cash.Now = d.Recompute.Now
+	d.Health = health.New(d.DB, d.Recompute, d.Manual, d.Recompute.Home)
+	d.Health.Now = d.Recompute.Now
 	d.Reminders = reminders.New(d.DB, d.Recompute, nil, d.Recompute.Home)
 	d.Reminders.Now = d.Recompute.Now
 	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)

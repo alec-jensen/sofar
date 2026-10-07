@@ -19,6 +19,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/civil"
 	"github.com/alec-jensen/sofar/internal/counterparties"
 	"github.com/alec-jensen/sofar/internal/events"
+	"github.com/alec-jensen/sofar/internal/health"
 	"github.com/alec-jensen/sofar/internal/httpx"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/links"
@@ -71,7 +72,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		httpx.Fail(w, http.StatusConflict, "event_state", "That change is already in the state you asked for.")
 	case errors.Is(err, manual.ErrNotManual):
 		httpx.Fail(w, http.StatusUnprocessableEntity, "not_manual", "Only transactions you entered yourself can be edited.")
-	case errors.Is(err, ledger.ErrInvalid), errors.Is(err, categories.ErrInvalid), errors.Is(err, accounts.ErrInvalid), errors.Is(err, manual.ErrInvalid), errors.Is(err, recurring.ErrInvalid), errors.Is(err, budgetcfg.ErrInvalid), errors.Is(err, categorize.ErrInvalid), errors.Is(err, rules.ErrInvalid), errors.Is(err, links.ErrInvalid), errors.Is(err, receivables.ErrInvalid), errors.Is(err, counterparties.ErrInvalid), errors.Is(err, reimburse.ErrInvalid), errors.Is(err, transfers.ErrInvalid), errors.Is(err, errBadRequest):
+	case errors.Is(err, ledger.ErrInvalid), errors.Is(err, categories.ErrInvalid), errors.Is(err, accounts.ErrInvalid), errors.Is(err, manual.ErrInvalid), errors.Is(err, recurring.ErrInvalid), errors.Is(err, budgetcfg.ErrInvalid), errors.Is(err, categorize.ErrInvalid), errors.Is(err, rules.ErrInvalid), errors.Is(err, health.ErrInvalid), errors.Is(err, links.ErrInvalid), errors.Is(err, receivables.ErrInvalid), errors.Is(err, counterparties.ErrInvalid), errors.Is(err, reimburse.ErrInvalid), errors.Is(err, transfers.ErrInvalid), errors.Is(err, errBadRequest):
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", cleanMessage(err))
 	case errors.As(err, &pg) && pg.Code == "23503":
 		httpx.Fail(w, http.StatusBadRequest, "unknown_reference", "That category or account does not exist.")

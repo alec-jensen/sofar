@@ -20,6 +20,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/counterparties"
 	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/events"
+	"github.com/alec-jensen/sofar/internal/health"
 	"github.com/alec-jensen/sofar/internal/httpx"
 	"github.com/alec-jensen/sofar/internal/importer"
 	"github.com/alec-jensen/sofar/internal/ingest"
@@ -64,6 +65,7 @@ type Deps struct {
 	Matching       *matching.Service
 	Reminders      *reminders.Service
 	Cash           *cashflow.Service
+	Health         *health.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
 	Ingest     *ingest.Service
@@ -195,6 +197,8 @@ func (s *server) routes() {
 	m.Handle("DELETE /api/v1/rules/{id}", s.protect(s.idempotent(s.archiveRule)))
 	m.Handle("GET /api/v1/debug/rules/{txn}", s.protect(s.explainTransaction))
 	m.Handle("GET /api/v1/categorization/accuracy", s.protect(s.categorizationAccuracy))
+	m.Handle("GET /api/v1/health", s.protect(s.dataHealth))
+	m.Handle("POST /api/v1/health/reconcile/{id}", s.protect(s.idempotent(s.reconcile)))
 	m.Handle("GET /api/v1/timeline", s.protect(s.timeline))
 	m.Handle("GET /api/v1/cash/cards", s.protect(s.listCards))
 	m.Handle("PUT /api/v1/cash/cards/{id}", s.protect(s.idempotent(s.putCard)))

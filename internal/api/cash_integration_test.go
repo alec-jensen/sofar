@@ -61,3 +61,20 @@ func TestS19_1_ScenariosAPIWritesNothing(t *testing.T) {
 	c.must("POST", "/api/v1/scenarios", `{"scenarios":[{"kind":"teleport"}]}`, 400)
 	c.must("POST", "/api/v1/scenarios", fmt.Sprintf(`{"months":3,"scenarios":[{"kind":"raise","offset":7}]}`), 400)
 }
+
+func TestS19_2_HealthAPI(t *testing.T) {
+	c := signedIn(t)
+	c.srv.Recompute.Now = func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) }
+	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
+	c.srv.DB.Exec(`INSERT INTO balance_snapshots (account_id, balance, pulled_at) VALUES ($1,100000,'2026-10-01 10:00+00'),($1,90000,'2026-10-05 10:00+00')`, acct)
+	h := c.must("GET", "/api/v1/health", "", 200)
+	d := h["drift"].([]any)
+	if len(d) != 1 || d[0].(map[string]any)["difference"] != float64(-10000) || d[0].(map[string]any)["cause"] != "missing_transaction" {
+		t.Fatalf("%v", h)
+	}
+	r := c.must("POST", "/api/v1/health/reconcile/"+acct, `{}`, 200)
+	if r["transaction_id"] == nil {
+		t.Fatalf("%v", r)
+	}
+	c.must("POST", "/api/v1/health/reconcile/"+acct, `{}`, 400)
+}

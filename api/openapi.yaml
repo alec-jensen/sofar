@@ -1556,6 +1556,26 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/health:
+    get:
+      tags: [health]
+      summary: data health, drift and assigned versus held; read-only
+      operationId: dataHealth
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/health/reconcile/{id}:
+    post:
+      tags: [health]
+      summary: add a neutral adjustment so the ledger matches the reported balance
+      operationId: reconcile
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { $ref: "#/components/requestBodies/Empty" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/imports:
     post:
       tags: [imports]
