@@ -8,6 +8,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/alerts"
 	"github.com/alec-jensen/sofar/internal/recap"
 	"github.com/alec-jensen/sofar/internal/receipts"
+	"github.com/alec-jensen/sofar/internal/reports"
 	"github.com/alec-jensen/sofar/internal/search"
 	"github.com/alec-jensen/sofar/internal/splits"
 	"github.com/alec-jensen/sofar/internal/subs"
@@ -77,6 +78,7 @@ type Deps struct {
 	Splits         *splits.Service
 	Recap          *recap.Service
 	Subs           *subs.Service
+	Reports        *reports.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -243,6 +245,19 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/negotiations", s.protect(s.idempotent(s.startNegotiation)))
 	m.Handle("POST /api/v1/negotiations/{id}/close", s.protect(s.idempotent(s.closeNegotiation)))
 	m.Handle("GET /api/v1/goals/{id}/projection", s.protect(s.goalProjection))
+	m.Handle("GET /api/v1/reports/run", s.protect(s.runReport))
+	m.Handle("GET /api/v1/reports/presets", s.protect(s.reportPresets))
+	m.Handle("GET /api/v1/reports/plan-history", s.protect(s.planHistory))
+	m.Handle("GET /api/v1/reports/flow", s.protect(s.reportFlow))
+	m.Handle("GET /api/v1/reports/sankey", s.protect(s.reportSankey))
+	m.Handle("GET /api/v1/reports/pace", s.protect(s.reportPace))
+	m.Handle("GET /api/v1/reports/saved", s.protect(s.listSavedReports))
+	m.Handle("POST /api/v1/reports/saved", s.protect(s.idempotent(s.createSavedReport)))
+	m.Handle("GET /api/v1/reports/saved/{id}", s.protect(s.runSavedReport))
+	m.Handle("DELETE /api/v1/reports/saved/{id}", s.protect(s.idempotent(s.deleteSavedReport)))
+	m.Handle("GET /api/v1/dashboard", s.protect(s.getDashboard))
+	m.Handle("PUT /api/v1/dashboard", s.protect(s.idempotent(s.putDashboard)))
+	m.Handle("GET /api/v1/glance", s.protect(s.glance))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

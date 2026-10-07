@@ -22,6 +22,7 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: reports
   - name: subscriptions
   - name: recap
   - name: splits
@@ -2097,6 +2098,142 @@ paths:
       operationId: goalProjection
       security: [{ session: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }, { name: extra, in: query, schema: { type: integer } }, { name: lump, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/run:
+    get:
+      tags: [reports]
+      summary: run a report by metric, grouping, range and a search; json or csv
+      operationId: runReport
+      security: [{ session: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }, { name: metric, in: query, schema: { type: string } }, { name: group_by, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }, { name: limit, in: query, schema: { type: integer } }, { name: format, in: query, schema: { type: string } }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+            text/csv:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/presets:
+    get:
+      tags: [reports]
+      summary: the standard reports as specs
+      operationId: reportPresets
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/plan-history:
+    get:
+      tags: [reports]
+      summary: plan, pot, spend base and absorption by month
+      operationId: planHistory
+      security: [{ session: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/flow:
+    get:
+      tags: [reports]
+      summary: income against spending, net cash flow and savings rate by month
+      operationId: reportFlow
+      security: [{ session: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/sankey:
+    get:
+      tags: [reports]
+      summary: cash-flow diagram data
+      operationId: reportSankey
+      security: [{ session: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/pace:
+    get:
+      tags: [reports]
+      summary: spending so far this month against an even pace
+      operationId: reportPace
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/saved:
+    get:
+      tags: [reports]
+      summary: saved reports
+      operationId: listSavedReports
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [reports]
+      summary: save a report
+      operationId: createSavedReport
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/reports/saved/{id}:
+    get:
+      tags: [reports]
+      summary: run a saved report
+      operationId: runSavedReport
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [reports]
+      summary: remove a saved report
+      operationId: deleteSavedReport
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/dashboard:
+    get:
+      tags: [reports]
+      summary: the dashboard cards
+      operationId: getDashboard
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [reports]
+      summary: set the dashboard cards
+      operationId: putDashboard
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/glance:
+    get:
+      tags: [reports]
+      summary: read-only hero, per day and review count
+      operationId: glance
+      security: [{ session: [] }]
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
