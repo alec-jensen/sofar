@@ -25,6 +25,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/jobs"
 	"github.com/alec-jensen/sofar/internal/logging"
+	"github.com/alec-jensen/sofar/internal/legacyimport"
 	"github.com/alec-jensen/sofar/internal/matching"
 	"github.com/alec-jensen/sofar/internal/metrics"
 	"github.com/alec-jensen/sofar/internal/netguard"
@@ -43,6 +44,7 @@ const usage = `usage: sofar <command>
   serve [--api=true] [--worker=true]   run the web/API server and/or background worker
   migrate up|status                    apply or list database migrations
   recompute [--all | --from YYYY-MM]   rebuild month snapshots (default: whatever is dirty)
+  import-legacy --dry-run|--apply      carry the pre-rebuild data into the new schema
   vapid                                print a new pair of Web Push keys`
 
 func main() {
@@ -60,6 +62,8 @@ func main() {
 		err = migrate(os.Args[2:])
 	case "recompute":
 		err = recomputeCmd(os.Args[2:])
+	case "import-legacy":
+		err = importLegacyCmd(os.Args[2:])
 	case "help", "-h", "--help":
 		fmt.Println(usage)
 	default:
@@ -275,5 +279,53 @@ func recomputeCmd(args []string) error {
 		return err
 	}
 	fmt.Println("recomputed", len(res.Computed), "month(s)")
+	return nil
+}
+
+// importLegacyCmd carries the pre-rebuild data into the new schema. The dry run
+// writes nothing; apply runs in one transaction and can be run again safely.
+func importLegacyCmd(args []string) error {
+	fs := flag.NewFlagSet("import-legacy", flag.ContinueOnError)
+	dry := fs.Bool("dry-run", false, "report what would be imported and write nothing")
+	apply := fs.Bool("apply", false, "import, in one transaction")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *dry == *apply {
+		return fmt.Errorf("choose exactly one of --dry-run and --apply")
+	}
+	cfg, err := load()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	db, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err = store.Migrate(ctx, db); err != nil {
+		return err
+	}
+	d := api.WithDomain(api.Deps{Cfg: cfg, DB: db})
+	im := &legacyimport.Importer{DB: db, Ledger: d.Ledger, Cats: d.Categories, Rules: d.Categorize.Rules, Links: d.Links, Recurring: d.Recurring, Budget: d.Budget, Now: time.Now}
+	var rep legacyimport.Report
+	if *dry {
+		rep, err = im.DryRun(ctx)
+	} else {
+		rep, err = im.Apply(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Print(rep.String())
+	if *dry {
+		fmt.Println()
+		fmt.Println("dry run: nothing was written")
+	} else {
+		fmt.Println()
+		fmt.Println("applied. run: sofar recompute --all")
+	}
 	return nil
 }

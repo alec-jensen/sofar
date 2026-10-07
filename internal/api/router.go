@@ -136,6 +136,7 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/events/{id}/redo", s.protect(s.idempotent(s.redoEvent)))
 
 	m.Handle("GET /api/v1/home", s.protect(s.home))
+	m.Handle("GET /api/v1/home/can-afford", s.protect(s.canAfford))
 	m.Handle("GET /api/v1/months/{ym}/explain", s.protect(s.explain))
 	m.Handle("POST /api/v1/months/{ym}/plan-override", s.protect(s.idempotent(s.planOverride)))
 

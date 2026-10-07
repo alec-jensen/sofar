@@ -1262,6 +1262,32 @@ paths:
                   next_manual_sync: { type: string, nullable: true }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/home/can-afford:
+    get:
+      tags: [home]
+      summary: would this purchase fit, and which source would be hit; informs only
+      operationId: canAfford
+      security: [{ session: [] }]
+      parameters:
+        - { name: amount, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [amount, fits, spend_left_before, spend_left_after, overspend, source, per_day_after]
+                properties:
+                  amount: { type: integer, format: int64 }
+                  fits: { type: boolean }
+                  spend_left_before: { type: integer, format: int64 }
+                  spend_left_after: { type: integer, format: int64 }
+                  overspend: { type: integer, format: int64 }
+                  source: { type: string, nullable: true }
+                  per_day_after: { type: integer, format: int64 }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/imports:
     post:
       tags: [imports]
