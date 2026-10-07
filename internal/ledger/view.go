@@ -87,7 +87,7 @@ LEFT JOIN import_batches ib ON ib.id = r.import_batch_id`
 // View returns effective transactions, newest first (posted date, then id).
 func (s *Service) View(ctx context.Context, f Filter) (Page, error) {
 	// rows of an undone import batch are hidden, never deleted
-	where := []string{"(ib.id IS NULL OR ib.status <> 'undone')"}
+	where := []string{"(ib.id IS NULL OR ib.status <> 'undone')", "r.retired_at IS NULL"}
 	var args []any
 	arg := func(v any) string {
 		args = append(args, v)

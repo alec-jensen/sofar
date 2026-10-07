@@ -8,14 +8,17 @@ import (
 	"github.com/alec-jensen/sofar/internal/counterparties"
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/importer"
+	"github.com/alec-jensen/sofar/internal/ingest"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/links"
 	"github.com/alec-jensen/sofar/internal/manual"
 	"github.com/alec-jensen/sofar/internal/matching"
+	"github.com/alec-jensen/sofar/internal/provider"
 	"github.com/alec-jensen/sofar/internal/receivables"
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
+	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
 
@@ -43,6 +46,15 @@ func WithDomain(d Deps) Deps {
 	d.Transfers.Now = d.Recompute.Now
 	d.Matching = matching.New(d.DB, d.Transfers, d.Reimburse)
 	d.Matching.Now = d.Recompute.Now
+	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)
+	d.Ingest.Now = d.Recompute.Now
+	d.Ingest.OnChange = d.Matching.Enqueue
+	if d.Box != nil {
+		d.Syncer = syncer.New(d.DB, d.Ingest, provider.NewBudget(d.DB), d.Box, d.Cfg.BridgeHosts, d.Recompute.Home)
+		d.Syncer.Now = d.Recompute.Now
+		d.Syncer.Budget.Now = d.Recompute.Now
+		d.Syncer.Log = d.Log
+	}
 	d.Categorize = categorize.New(d.DB, d.Ledger, reg)
 	d.Categorize.Now = d.Recompute.Now
 	d.Events = reg

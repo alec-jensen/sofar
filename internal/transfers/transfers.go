@@ -71,7 +71,7 @@ func (s *Service) candidates(ctx context.Context, q events.DBTX) ([]cand, error)
 		JOIN accounts a ON a.id = r.account_id AND a.active
 		LEFT JOIN transaction_overlays o ON o.raw_txn_id = r.id
 		LEFT JOIN import_batches ib ON ib.id = r.import_batch_id
-		WHERE NOT r.pending AND (ib.id IS NULL OR ib.status <> 'undone')
+		WHERE NOT r.pending AND r.retired_at IS NULL AND (ib.id IS NULL OR ib.status <> 'undone')
 		  AND coalesce(o.hidden, false) = false AND coalesce(o.category_id, '') = '' AND o.reviewed_at IS NULL
 		  AND NOT EXISTS (SELECT 1 FROM transfer_links t WHERE t.txn_a = r.id OR t.txn_b = r.id)
 		ORDER BY r.posted_on, r.id`)

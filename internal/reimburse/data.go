@@ -39,7 +39,7 @@ LEFT JOIN transaction_overlays o ON o.raw_txn_id = r.id
 LEFT JOIN categories c ON c.id = o.category_id
 LEFT JOIN category_groups g ON g.id = c.group_id
 LEFT JOIN import_batches ib ON ib.id = r.import_batch_id
-WHERE (ib.id IS NULL OR ib.status <> 'undone') AND coalesce(o.hidden, false) = false AND r.missing_from_bank_at IS NULL`
+WHERE (ib.id IS NULL OR ib.status <> 'undone') AND coalesce(o.hidden, false) = false AND r.missing_from_bank_at IS NULL AND r.retired_at IS NULL`
 
 func scanRow(rs interface{ Scan(...any) error }) (row, error) {
 	var x row

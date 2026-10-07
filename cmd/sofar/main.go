@@ -32,6 +32,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/rollover"
 	"github.com/alec-jensen/sofar/internal/store"
+	"github.com/alec-jensen/sofar/internal/syncer"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -161,6 +162,7 @@ func serve(args []string) error {
 		Cfg:     cfg,
 		DB:      db,
 		Auth:    auth.New(db, box, cfg.SetupKey),
+		Box:     box,
 		Push:    push,
 		Log:     log,
 		Metrics: m.Handler(),
@@ -189,11 +191,20 @@ func serve(args []string) error {
 			return err
 		}))
 		q.Register(categorize.NightlyKind, categorize.NightlyHandler(deps.Categorize, log))
+		deps.Syncer.Notify = func(ctx context.Context, title, body string) {
+			if push.Configured() {
+				push.Send(ctx, notify.Payload{Title: title, Body: body, URL: "/", Tag: "sofar-sync"}, 86400)
+			}
+		}
+		deps.Syncer.HTTP = nil
+		q.Register(syncer.ScheduledKind, syncer.Handler(deps.Syncer))
+		q.Register(syncer.ManualKind, syncer.Handler(deps.Syncer))
 		q.Register(matching.RunKind, matching.Handler(deps.Matching, log))
 		q.Register(matching.NightlyKind, matching.Handler(deps.Matching, log))
 		sched := jobs.NewScheduler(db, log, cfg.HomeTZ)
 		sched.Add(categorize.NightlyPeriodic())
 		sched.Add(matching.NightlyPeriodic())
+		sched.Add(syncer.Periodic())
 		sched.Add(rollover.Periodic())
 		go q.Run(ctx, 5*time.Second)
 		go sched.Run(ctx, time.Minute)

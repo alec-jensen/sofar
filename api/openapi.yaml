@@ -1180,6 +1180,88 @@ paths:
                   ok: { type: boolean }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/connections:
+    get:
+      tags: [sync]
+      summary: bank connections with their status, never the access url
+      operationId: listConnections
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Connection" } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/connections/simplefin/claim:
+    post:
+      tags: [sync]
+      summary: claim a simplefin setup token; the access url is stored encrypted and never returned
+      operationId: claimSimplefin
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/connections/{id}:
+    delete:
+      tags: [sync]
+      summary: stop syncing a connection; its history is kept
+      operationId: deleteConnection
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/sync:
+    post:
+      tags: [sync]
+      summary: sync now, within the cooldown and the daily cap
+      operationId: syncNow
+      security: [{ session: [] }]
+      requestBody: { $ref: "#/components/requestBodies/Empty" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [inserted, updated, next_manual_sync]
+                properties:
+                  inserted: { type: integer }
+                  updated: { type: integer }
+                  next_manual_sync: { type: string, nullable: true }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/v1/imports:
     post:
       tags: [imports]
@@ -2051,6 +2133,25 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Connection:
+      type: object
+      additionalProperties: false
+      required: [id, provider, status, last_ok_at, last_error, window_days, backfill_in_progress, stale, needs_reclaim, created_at, requests_remaining, next_manual_sync, manual_used_today, manual_cap]
+      properties:
+        id: { type: string }
+        provider: { type: string }
+        status: { type: string, enum: [ok, auth_failed, subscription, paused] }
+        last_ok_at: { type: string, nullable: true }
+        last_error: { type: string }
+        window_days: { type: integer }
+        backfill_in_progress: { type: boolean }
+        stale: { type: boolean }
+        needs_reclaim: { type: boolean }
+        created_at: { type: string }
+        requests_remaining: { type: integer }
+        next_manual_sync: { type: string, nullable: true }
+        manual_used_today: { type: integer }
+        manual_cap: { type: integer }
     Receivable:
       type: object
       additionalProperties: false

@@ -16,9 +16,11 @@ import (
 	"github.com/alec-jensen/sofar/internal/categorize"
 	"github.com/alec-jensen/sofar/internal/config"
 	"github.com/alec-jensen/sofar/internal/counterparties"
+	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/httpx"
 	"github.com/alec-jensen/sofar/internal/importer"
+	"github.com/alec-jensen/sofar/internal/ingest"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/links"
 	"github.com/alec-jensen/sofar/internal/manual"
@@ -29,6 +31,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
+	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
 
@@ -56,8 +59,12 @@ type Deps struct {
 	Reimburse      *reimburse.Service
 	Transfers      *transfers.Service
 	Matching       *matching.Service
-	Events         *events.Registry
-	Log            zerolog.Logger
+	Ingest         *ingest.Service
+	Syncer         *syncer.Service
+	// Box seals the bank access URL; sync is off without it.
+	Box    *crypt.Box
+	Events *events.Registry
+	Log    zerolog.Logger
 	// Metrics, when set, is served at /metrics to loopback callers and signed-in users.
 	Metrics http.Handler
 	// Ready reports whether the database is reachable and migrations are current.
@@ -162,6 +169,11 @@ func (s *server) routes() {
 
 	m.Handle("POST /api/v1/preview", s.protect(s.preview))
 	m.Handle("GET /api/v1/rollover/checklist", s.protect(s.checklist))
+
+	m.Handle("GET /api/v1/connections", s.protect(s.listConnections))
+	m.Handle("POST /api/v1/connections/simplefin/claim", s.protect(s.claimSimplefin))
+	m.Handle("DELETE /api/v1/connections/{id}", s.protect(s.deleteConnection))
+	m.Handle("POST /api/v1/sync", s.protect(s.syncNow))
 
 	m.Handle("GET /api/v1/owed", s.protect(s.owed))
 	m.Handle("POST /api/v1/receivables", s.protect(s.idempotent(s.createReceivable)))
