@@ -178,7 +178,7 @@ func TestS19_3_Channel_email(t *testing.T) {
 			}
 		}
 	}()
-	if err := send(t, Config{Kind: KindEmail, Opts: map[string]string{"addr": ln.Addr().String(), "from": "sofar@example.org", "to": "me@example.org"}}); err != nil {
+	if err := send(t, Config{Kind: KindEmail, Opts: map[string]string{"addr": ln.Addr().String(), "from": "sofar@example.org", "to": "me@example.org", "allow_private": "true"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -188,6 +188,9 @@ func TestS19_3_Channel_email(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no mail")
+	}
+	if err := send(t, Config{Kind: KindEmail, Opts: map[string]string{"addr": ln.Addr().String(), "from": "sofar@example.org", "to": "me@example.org"}}); err == nil {
+		t.Fatal("a mail server on this machine is refused unless the owner allowed a private address")
 	}
 	if err := send(t, Config{Kind: KindEmail, Opts: map[string]string{"addr": "x:1", "from": "a@b\r\nBcc: c@d", "to": "me@example.org"}}); !errors.Is(err, ErrConfig) {
 		t.Fatalf("a header cannot be injected through a setting: %v", err)

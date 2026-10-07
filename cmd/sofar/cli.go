@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/alec-jensen/sofar/internal/recompute"
 )
 
 // apiCmd is `sofar api METHOD /path [--data JSON|-]`: a call to a running sofar with an API token (S19.18).
@@ -55,8 +57,12 @@ func runAPI(args []string, env func(string) string, readFile func(string) ([]byt
 	if base == "" {
 		base = "http://127.0.0.1:8080"
 	}
-	if u, err := url.Parse(base); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	u, err := url.Parse(base)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return errors.New("SOFAR_URL must be a web address")
+	}
+	if h := u.Hostname(); u.Scheme == "http" && h != "localhost" && h != "127.0.0.1" && h != "::1" {
+		return errors.New("SOFAR_URL must use https unless it is this machine, so the token is never sent in the clear")
 	}
 	var body io.Reader
 	if data == "-" {
@@ -88,4 +94,24 @@ func runAPI(args []string, env func(string) string, readFile func(string) ([]byt
 		return fmt.Errorf("the server answered %d", res.StatusCode)
 	}
 	return nil
+}
+
+// printReport says which months a full recompute changed and why: the engine version before and after, then each
+// headline number that moved. This is a terminal report for the owner, not a log line.
+func printReport(w io.Writer, report []recompute.MonthReport) {
+	if len(report) == 0 {
+		fmt.Fprintln(w, "no month changed")
+		return
+	}
+	fmt.Fprintf(w, "%d month(s) changed\n", len(report))
+	for _, m := range report {
+		note := ""
+		if m.FromEngine != m.ToEngine {
+			note = fmt.Sprintf(" (engine %d to %d)", m.FromEngine, m.ToEngine)
+		}
+		fmt.Fprintf(w, "  %s%s\n", m.Month, note)
+		for _, c := range m.Changes {
+			fmt.Fprintf(w, "    %s: %s to %s\n", c.Label, c.Then.String(), c.Now.String())
+		}
+	}
 }

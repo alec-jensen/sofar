@@ -45,6 +45,31 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// MigrateTo applies migrations up to and including version, for tests of the upgrade path.
+func MigrateTo(ctx context.Context, db *sql.DB, version int64) error {
+	p, err := provider(db)
+	if err != nil {
+		return err
+	}
+	if _, err = p.UpTo(ctx, version); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	return nil
+}
+
+// Versions lists the embedded migration versions in order.
+func Versions() []int64 {
+	entries, _ := fs.ReadDir(migrationFiles, "migrations")
+	var out []int64
+	for _, e := range entries {
+		var v int64
+		if _, err := fmt.Sscanf(e.Name(), "%d_", &v); err == nil {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // Status describes one migration and whether it has been applied.
 type Status struct {
 	Version int64

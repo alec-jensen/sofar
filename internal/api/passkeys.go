@@ -116,6 +116,7 @@ func (s *server) putOIDC(w http.ResponseWriter, r *http.Request) {
 		Issuer       string `json:"issuer"`
 		ClientID     string `json:"client_id"`
 		ClientSecret string `json:"client_secret"`
+		AllowPrivate bool   `json:"allow_private"`
 	}
 	if httpx.Decode(r, &in) != nil {
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Invalid settings.")
@@ -124,7 +125,7 @@ func (s *server) putOIDC(w http.ResponseWriter, r *http.Request) {
 	if !s.stepUp(w, r) {
 		return
 	}
-	if _, err := s.OIDC.Set(r.Context(), in.Enabled, in.Issuer, in.ClientID, in.ClientSecret); err != nil {
+	if _, err := s.OIDC.Set(r.Context(), in.Enabled, in.Issuer, in.ClientID, in.ClientSecret, in.AllowPrivate); err != nil {
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", cleanMessage(err))
 		return
 	}
@@ -158,6 +159,9 @@ func (s *server) oidcUnlink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) oidcStart(w http.ResponseWriter, r *http.Request) {
+	if s.limited(w, r) {
+		return
+	}
 	u, err := s.OIDC.Start(r.Context(), false, "")
 	if err != nil {
 		httpx.Fail(w, http.StatusNotFound, "oidc_unavailable", "Single sign-on is not set up.")
@@ -167,6 +171,9 @@ func (s *server) oidcStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) oidcCallback(w http.ResponseWriter, r *http.Request) {
+	if s.limited(w, r) {
+		return
+	}
 	res, err := s.OIDC.Finish(r.Context(), r.URL.Query().Get("state"), r.URL.Query().Get("code"))
 	if err != nil {
 		httpx.Fail(w, http.StatusBadRequest, "oidc_failed", "That sign-in could not be completed.")

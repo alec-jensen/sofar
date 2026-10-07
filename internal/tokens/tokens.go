@@ -31,7 +31,8 @@ var (
 // Prefix marks a sofar token, so secret scanners can find a leaked one.
 const Prefix = "sofar_"
 
-// SessionOnly are the first path segments (after /api/v1/) a token can never reach.
+// SessionOnly are the first path segments (after /api/v1/) a token can never reach. Any segment that is not a named
+// resource below is unreachable too; this list names the ones that matter most and documents why they are closed.
 var SessionOnly = map[string]bool{
 	"auth": true, "tokens": true, "sessions": true, "security": true, "export": true, "backup": true, "wipe": true,
 	"webhooks": true, "passkeys": true, "oidc": true, "assistant-settings": true, "audit": true, "diagnostics": true,
@@ -73,6 +74,9 @@ var resources = map[string]bool{
 	"home": true, "transactions": true, "accounts": true, "categories": true, "months": true, "goals": true, "recurring": true, "rules": true,
 	"owed": true, "receivables": true, "reports": true, "search": true, "insights": true, "glance": true, "net-worth": true, "debts": true, "trips": true,
 	"mcp": true, "assistant": true, "timeline": true, "forecast": true, "review": true, "pending": true, "subscriptions": true, "play": true, "tax": true, "soft-targets": true, "years": true,
+	"overspends": true, "uncovered": true, "cash": true, "rollover": true, "scenarios": true, "tags": true, "saved-searches": true, "counterparties": true,
+	"links": true, "transfers": true, "payments": true, "health": true, "preview": true, "categorization": true, "category-groups": true, "assets": true,
+	"orders": true, "trials": true, "cancellations": true, "negotiations": true, "cancel-guide": true, "dashboard": true, "inbox": true, "events": true,
 }
 
 // ValidScope says whether a scope is "read", "write", or either with ":resource".
@@ -205,7 +209,9 @@ func Segment(path string) string {
 // the whole API or one resource. Routes that manage access are never reachable.
 func (p *Principal) Allows(method, path string) error {
 	seg := Segment(path)
-	if seg == "" || SessionOnly[seg] {
+	// an allowlist: a route whose first segment is not a named resource is out of reach, so a new route is closed to
+	// tokens until someone decides it belongs here
+	if seg == "" || SessionOnly[seg] || !resources[seg] {
 		return ErrDenied
 	}
 	need := "read"

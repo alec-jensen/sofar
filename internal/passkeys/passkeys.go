@@ -114,7 +114,7 @@ func (s *Service) BeginRegistration(ctx context.Context) (*protocol.CredentialCr
 	if err != nil {
 		return nil, "", err
 	}
-	creation, data, err := s.WA.BeginRegistration(o, webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementPreferred),
+	creation, data, err := s.WA.BeginRegistration(o, webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{ResidentKey: protocol.ResidentKeyRequirementPreferred, UserVerification: protocol.VerificationRequired}),
 		webauthn.WithExclusions(webauthn.Credentials(o.creds).CredentialDescriptors()))
 	if err != nil {
 		return nil, "", err
@@ -157,7 +157,7 @@ func (s *Service) BeginLogin(ctx context.Context) (*protocol.CredentialAssertion
 	if len(o.creds) == 0 {
 		return nil, "", ErrNotFound
 	}
-	assertion, data, err := s.WA.BeginLogin(o)
+	assertion, data, err := s.WA.BeginLogin(o, webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, "", err
 	}
@@ -179,7 +179,9 @@ func (s *Service) FinishLogin(ctx context.Context, key string, body []byte) erro
 		return ErrFailed
 	}
 	cred, err := s.WA.ValidateLogin(o, data, parsed)
-	if err != nil {
+	// a passkey signs in with no password and no second step, so it must have been unlocked on the device (PIN,
+	// fingerprint or face) and its counter must not have gone backwards (a cloned key)
+	if err != nil || cred.Authenticator.CloneWarning || !parsed.Response.AuthenticatorData.Flags.HasUserVerified() {
 		return ErrFailed
 	}
 	raw, _ := json.Marshal(cred)

@@ -114,7 +114,7 @@ func (s *server) backupRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Auth.Audit(r.Context(), "owner", "backup_restored", nil)
-	httpx.Respond(w, map[string]any{"ok": true, "state_hash": hash})
+	httpx.Respond(w, map[string]any{"ok": true, "state_hash": hash, "turned_off": backup.QuietedAfterRestore})
 }
 
 func (s *server) getBackupSchedule(w http.ResponseWriter, r *http.Request) {

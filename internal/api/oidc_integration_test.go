@@ -66,9 +66,15 @@ func nonceAndState(t *testing.T, loc string) (string, string) {
 func TestS19_19_OIDCLinkThenSignIn(t *testing.T) {
 	c := signedIn(t)
 	idp := newIdP(t)
-	c.must("PUT", "/api/v1/oidc", `{"enabled":true,"issuer":"`+idp.srv.URL+`","client_id":"sofar-client","client_secret":"shh"}`, 403)
+	c.must("PUT", "/api/v1/oidc", `{"enabled":true,"allow_private":true,"issuer":"`+idp.srv.URL+`","client_id":"sofar-client","client_secret":"shh"}`, 403)
 	c.must("POST", "/api/v1/security/step-up", `{"password":"`+pw+`"}`, 200)
-	st := c.must("PUT", "/api/v1/oidc", `{"enabled":true,"issuer":"`+idp.srv.URL+`","client_id":"sofar-client","client_secret":"shh"}`, 200)
+	// a provider on a private address is refused unless the owner allowed it
+	c.must("PUT", "/api/v1/oidc", `{"enabled":true,"issuer":"`+idp.srv.URL+`","client_id":"sofar-client","client_secret":"shh"}`, 200)
+	if code, _, _ := c.do("GET", "/api/v1/auth/oidc/start", ""); code != 404 {
+		t.Fatalf("a loopback provider without allow_private: %d", code)
+	}
+	c.must("PUT", "/api/v1/oidc", `{"enabled":true,"allow_private":true,"issuer":"http://localhost.evil.test","client_id":"x"}`, 400)
+	st := c.must("PUT", "/api/v1/oidc", `{"enabled":true,"allow_private":true,"issuer":"`+idp.srv.URL+`","client_id":"sofar-client","client_secret":"shh"}`, 200)
 	if st["linked"] != false || st["client_secret_set"] != true {
 		t.Fatalf("%v", st)
 	}

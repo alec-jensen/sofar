@@ -2,6 +2,8 @@ name: ci
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly: the ten-year performance check and the dependency scans
 
 jobs:
   go:
@@ -71,3 +73,43 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: npm audit
+        working-directory: web
+        run: npm audit --audit-level=high
+
+  perf:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sofar
+          POSTGRES_PASSWORD: sofar
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sofar" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SOFAR_TEST_DATABASE_URL: postgres://sofar:sofar@localhost:5432/postgres?sslmode=disable
+      SOFAR_PERF: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: ten years of data against the A9.8 targets
+        run: go test -tags integration ./internal/api -run TestA9_8_TenYearsOfData -count=1 -v -timeout 60m

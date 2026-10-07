@@ -328,3 +328,47 @@ func TestA9_Inv5_RecomputeFromScratchEqualsIncremental(t *testing.T) {
 		}
 	})
 }
+
+// A9.6: after an engine upgrade a full recompute reports exactly the months that came out different, with the engine
+// versions and the numbers that moved, and leaves every unchanged month out.
+func TestA9_6_EngineUpgradeReportsExplainableDiffs(t *testing.T) {
+	e := setup(t)
+	e.seed()
+	ctx := context.Background()
+	if _, err := e.rec.Recompute(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// a recompute with nothing changed reports nothing
+	if _, rep, err := e.rec.RecomputeAllReport(ctx); err != nil || len(rep) != 0 {
+		t.Fatalf("an unchanged engine and unchanged data report nothing: %v %v", rep, err)
+	}
+	// pretend March and April were last computed by an older engine that read the plan differently
+	if _, err := e.db.ExecContext(ctx, `UPDATE month_snapshots SET engine_version=1, state=jsonb_set(state,'{Plan}','123') WHERE month IN ('2026-03-01','2026-04-01')`); err != nil {
+		t.Fatal(err)
+	}
+	_, rep, err := e.rec.RecomputeAllReport(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep) != 2 || rep[0].Month != ym(2026, 3) || rep[1].Month != ym(2026, 4) {
+		t.Fatalf("only the two upgraded months are reported, oldest first: %+v", rep)
+	}
+	for _, m := range rep {
+		if m.FromEngine != 1 || m.ToEngine != budget.EngineVersion {
+			t.Fatalf("%+v", m)
+		}
+		found := false
+		for _, c := range m.Changes {
+			if c.Field == "plan" && c.Then == 123 && c.Now != 123 && c.Label != "" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("the plan change is named: %+v", m.Changes)
+		}
+	}
+	// and the numbers are the engine's again
+	if got := e.snap(ym(2026, 3)); got.EngineVersion != budget.EngineVersion || got.Plan == 123 {
+		t.Fatalf("%+v", got)
+	}
+}

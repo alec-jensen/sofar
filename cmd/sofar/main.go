@@ -320,9 +320,10 @@ func recomputeCmd(args []string) error {
 	}
 	svc := api.WithDomain(api.Deps{Cfg: cfg, DB: db}).Recompute
 	var res recompute.Result
+	var report []recompute.MonthReport
 	switch {
 	case *all:
-		res, err = svc.RecomputeAll(ctx)
+		res, report, err = svc.RecomputeAllReport(ctx)
 	case *from != "":
 		ym, perr := civil.ParseYearMonth(*from)
 		if perr != nil {
@@ -336,6 +337,7 @@ func recomputeCmd(args []string) error {
 		return err
 	}
 	fmt.Println("recomputed", len(res.Computed), "month(s)")
+	printReport(os.Stdout, report)
 	return nil
 }
 

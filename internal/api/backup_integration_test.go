@@ -246,3 +246,12 @@ func TestS19_5_ExportImportRoundTrip(t *testing.T) {
 		t.Fatalf("%v", b2["summary"])
 	}
 }
+
+func TestA9_9_StepUpGuessesAreRateLimited(t *testing.T) {
+	c := signedIn(t)
+	for i := 0; i < 10; i++ {
+		c.must("POST", "/api/v1/security/step-up", `{"password":"wrong wrong wrong"}`, 401)
+	}
+	// after ten failures from one address the eleventh is refused before the password is even checked
+	c.must("POST", "/api/v1/security/step-up", `{"password":"`+pw+`"}`, 429)
+}

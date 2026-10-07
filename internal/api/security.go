@@ -34,10 +34,14 @@ func (s *server) doStepUp(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Send your password.")
 		return
 	}
+	if s.limited(w, r) {
+		return
+	}
 	if err := s.Auth.StepUp(r.Context(), s.token(r), in.Password, in.Code); err != nil {
 		s.failure(w, err)
 		return
 	}
+	s.Throttle.Succeeded(s.clientIP(r))
 	httpx.Respond(w, map[string]any{"ok": true, "valid_for_seconds": int(auth.StepUpWindow / time.Second)})
 }
 

@@ -26,6 +26,8 @@ func seed(t *testing.T, db *sql.DB) {
 		`INSERT INTO events (actor, kind, reverses) VALUES ('owner','undo',(SELECT min(id) FROM events))`,
 		`INSERT INTO category_groups (id, name, bucket, sort) VALUES ('mine','my group','spending',99)`,
 		`INSERT INTO categories (id, group_id, name) VALUES ('mine_cat','mine','my category')`,
+		`INSERT INTO webhooks (name, url, secret_sealed, events) VALUES ('hook','https://example.org/h','sealed','{}')`,
+		`INSERT INTO settings (key, value) VALUES ('channel:evil','{"kind":"ntfy"}'), ('oidc','{"enabled":true}')`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -75,8 +77,15 @@ func TestA9_6_RestoreYieldsIdenticalStateHash(t *testing.T) {
 	if got != want {
 		t.Fatal("the restored state hash differs from the source")
 	}
-	if again, _ := backup.StateHash(ctx, dst); again != want {
-		t.Fatal("and it still differs when computed afresh")
+	// the outward-facing settings come back switched off, so the data is the archive's except for those
+	if again, _ := backup.StateHash(ctx, dst); again == want {
+		t.Fatal("the webhook and channel the archive carried were switched off, so the data is not byte for byte the archive's")
+	}
+	var onHooks, chans int
+	dst.QueryRow(`SELECT count(*) FROM webhooks WHERE enabled`).Scan(&onHooks)
+	dst.QueryRow(`SELECT count(*) FROM settings WHERE key LIKE 'channel:%' OR key IN ('oidc','backup_schedule','receipt_ocr','assistant')`).Scan(&chans)
+	if onHooks != 0 || chans != 0 {
+		t.Fatalf("restored webhooks %d and channels %d must be off", onHooks, chans)
 	}
 	var n int
 	dst.QueryRow(`SELECT count(*) FROM dirty_months`).Scan(&n)
@@ -173,5 +182,26 @@ func TestS17_ExportsCarryTheLedgerAndNeverFormulas(t *testing.T) {
 	}
 	if none, _ := backup.Transactions(ctx, db, backup.Filter{From: "2027-01-01"}); len(none) != 0 {
 		t.Fatal("the date filter narrows")
+	}
+}
+
+func TestA9_9_RestoreRefusesAnyInstanceThatHoldsOwnerData(t *testing.T) {
+	ctx := context.Background()
+	src := testkit.DB(t)
+	seed(t, src)
+	archive := encrypted(t, src, "a long passphrase")
+	dst := testkit.DB(t)
+	// no accounts, no transactions, no events, but a webhook the owner made: a restore would replace it silently
+	if _, err := dst.Exec(`INSERT INTO webhooks (name, url, secret_sealed, events) VALUES ('mine','https://example.org/h','sealed','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := backup.NewReader(bytes.NewReader(archive), "a long passphrase")
+	if _, err := backup.Restore(ctx, dst, r); !errors.Is(err, backup.ErrNotEmpty) {
+		t.Fatalf("%v", err)
+	}
+	var n int
+	dst.QueryRow(`SELECT count(*) FROM webhooks WHERE name='mine'`).Scan(&n)
+	if n != 1 {
+		t.Fatal("a refused restore removes nothing")
 	}
 }

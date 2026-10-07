@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/smtp"
 	"net/url"
@@ -265,6 +267,60 @@ func Verify(secret, timestamp string, body []byte, sig string) bool {
 	return hmac.Equal([]byte(Sign(secret, timestamp, body)), []byte(sig))
 }
 
+// sendMail is smtp.SendMail over a connection that is refused unless the address is public (or the owner allowed a
+// private mail server), so the mail channel cannot be aimed at the server's own network.
+func sendMail(ctx context.Context, addr string, auth smtp.Auth, from, to string, msg []byte, allowPrivate bool) error {
+	var conn net.Conn
+	var err error
+	if allowPrivate {
+		conn, err = (&net.Dialer{Timeout: 15 * time.Second}).DialContext(ctx, "tcp", addr)
+	} else {
+		conn, err = netguard.DialPublic(ctx, "tcp", addr)
+	}
+	if err != nil {
+		return err
+	}
+	host, _, _ := net.SplitHostPort(addr)
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		conn.Close()
+		return err
+	}
+	defer c.Close()
+	if err = c.Hello("localhost"); err != nil {
+		return err
+	}
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err = c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if auth != nil {
+		if ok, _ := c.Extension("AUTH"); ok {
+			if err = c.Auth(auth); err != nil {
+				return err
+			}
+		}
+	}
+	if err = c.Mail(from); err != nil {
+		return err
+	}
+	if err = c.Rcpt(to); err != nil {
+		return err
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err = w.Write(msg); err != nil {
+		return err
+	}
+	if err = w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
+}
+
 type emailChannel struct{ o map[string]string }
 
 func (emailChannel) Kind() string { return KindEmail }
@@ -286,7 +342,9 @@ func (e emailChannel) Send(ctx context.Context, m Message) error {
 		auth = smtp.PlainAuth("", o["username"], o["password"], host)
 	}
 	done := make(chan error, 1)
-	go func() { done <- smtp.SendMail(o["addr"], auth, o["from"], []string{o["to"]}, []byte(msg)) }()
+	go func() {
+		done <- sendMail(ctx, o["addr"], auth, o["from"], o["to"], []byte(msg), o["allow_private"] == "true")
+	}()
 	select {
 	case err := <-done:
 		if err != nil {

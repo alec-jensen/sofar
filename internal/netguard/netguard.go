@@ -4,6 +4,7 @@
 package netguard
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -49,6 +50,26 @@ func PublicIP(ip netip.Addr) bool {
 		}
 	}
 	return true
+}
+
+// DialPublic opens a TCP connection like net.Dialer, but refuses non-public addresses at dial time (so a name that
+// resolves to an internal address is refused too). It is for protocols that are not http, such as SMTP.
+func DialPublic(ctx context.Context, network, addr string) (net.Conn, error) {
+	d := &net.Dialer{
+		Timeout: 15 * time.Second,
+		Control: func(network, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return ErrBlockedAddress
+			}
+			ip, err := netip.ParseAddr(host)
+			if err != nil || !PublicIP(ip) {
+				return ErrBlockedAddress
+			}
+			return nil
+		},
+	}
+	return d.DialContext(ctx, network, addr)
 }
 
 // NewOutboundClient is used for every request sofar makes to the outside

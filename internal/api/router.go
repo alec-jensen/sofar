@@ -465,7 +465,8 @@ func (s *server) metrics(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, http.StatusNotFound, "not_found", "Unknown endpoint.")
 		return
 	}
-	if !netguard.IsLoopbackPeer(r) {
+	// behind a proxy on this machine every request arrives from loopback, so the shortcut only applies without one
+	if !netguard.IsLoopbackPeer(r) || s.Cfg.TrustProxy {
 		ok := false
 		if s.Auth != nil {
 			var err error

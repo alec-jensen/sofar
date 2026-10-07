@@ -225,10 +225,15 @@ func Dump(ctx context.Context, db *sql.DB, w io.Writer) error {
 	return enc.Encode(chunk{Hash: hash})
 }
 
-func isEmpty(ctx context.Context, tx *sql.Tx) (bool, error) {
-	for _, t := range []string{"accounts", "raw_transactions", "events"} {
+// isEmpty is true when nothing the owner entered exists: every dumped table is empty except the app's own starting
+// content. A restore replaces whole tables, so it must not run where it would silently remove rules, goals or webhooks.
+func isEmpty(ctx context.Context, tx *sql.Tx, tables []string) (bool, error) {
+	for _, t := range tables {
+		if keepOnWipe[t] {
+			continue
+		}
 		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+t).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+quote(t)).Scan(&n); err != nil {
 			return false, err
 		}
 		if n > 0 {
@@ -237,6 +242,24 @@ func isEmpty(ctx context.Context, tx *sql.Tx) (bool, error) {
 	}
 	return true, nil
 }
+
+// quiet turns off everything in a restored archive that sends data somewhere or lets someone in. The archive's content
+// is restored as it was, but a backup that was tampered with, or restored by mistake, must not start talking to a new
+// address or open a new way to sign in on its own: the owner turns each of these on again on purpose.
+func quiet(ctx context.Context, tx *sql.Tx) error {
+	for _, q := range []string{
+		`UPDATE webhooks SET enabled=false`,
+		`DELETE FROM settings WHERE key LIKE 'channel:%' OR key IN ('oidc','backup_schedule','receipt_ocr','assistant')`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// QuietedAfterRestore names what a restore leaves switched off, for the owner to turn back on if it is theirs.
+var QuietedAfterRestore = []string{"webhooks", "alert channels", "single sign-on", "scheduled backup", "receipt reader", "assistant"}
 
 // clear empties the given tables plus every excluded table that refers to one of them, in one statement.
 func clear(ctx context.Context, tx *sql.Tx, tables []string) error {
@@ -291,16 +314,16 @@ func Restore(ctx context.Context, db *sql.DB, r io.Reader) (string, error) {
 		return "", err
 	}
 	defer tx.Rollback()
-	empty, err := isEmpty(ctx, tx)
+	tables, err := Tables(ctx, tx)
+	if err != nil {
+		return "", err
+	}
+	empty, err := isEmpty(ctx, tx, tables)
 	if err != nil {
 		return "", err
 	}
 	if !empty {
 		return "", ErrNotEmpty
-	}
-	tables, err := Tables(ctx, tx)
-	if err != nil {
-		return "", err
 	}
 	sc := bufio.NewReaderSize(r, 1<<20)
 	line, err := sc.ReadBytes('\n')
@@ -376,6 +399,9 @@ func Restore(ctx context.Context, db *sql.DB, r io.Reader) (string, error) {
 	}
 	if got != want {
 		return "", errors.New("backup: the restored data does not match the backup's fingerprint, so nothing was kept")
+	}
+	if err = quiet(ctx, tx); err != nil {
+		return "", err
 	}
 	// every month is marked so the numbers are rebuilt from the restored data
 	if _, err = tx.ExecContext(ctx, `INSERT INTO dirty_months (month, reason)
