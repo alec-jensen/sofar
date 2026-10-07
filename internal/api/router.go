@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/recap"
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/search"
 	"github.com/alec-jensen/sofar/internal/splits"
@@ -73,6 +74,7 @@ type Deps struct {
 	Alerts         *alerts.Service
 	Search         *search.Service
 	Splits         *splits.Service
+	Recap          *recap.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -218,6 +220,10 @@ func (s *server) routes() {
 	m.Handle("GET /api/v1/orders/charges/{txn}/proposal", s.protect(s.chargeProposal))
 	m.Handle("POST /api/v1/orders/charges/{txn}/choose", s.protect(s.idempotent(s.chooseCharge)))
 	m.Handle("POST /api/v1/orders/charges/{txn}/apply", s.protect(s.idempotent(s.applyCharge)))
+	m.Handle("GET /api/v1/months/{ym}/as-of", s.protect(s.asOf))
+	m.Handle("GET /api/v1/months/{ym}/recap", s.protect(s.monthRecap))
+	m.Handle("GET /api/v1/months/{ym}/recap.svg", s.protect(s.monthRecapImage))
+	m.Handle("GET /api/v1/years/{year}/review", s.protect(s.yearReview))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

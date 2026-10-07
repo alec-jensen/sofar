@@ -468,3 +468,36 @@ func (s *Service) flip(ctx context.Context, tx *sql.Tx, actor events.Actor, id i
 	}
 	return out, err
 }
+
+// ListItemsAsOf returns the items as they stood at a time (S19.8): created by then, not deleted by
+// then, and ended only if the decision to end them had been made.
+func ListItemsAsOf(ctx context.Context, q events.DBTX, at time.Time) ([]Item, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+itemCols+` FROM recurring_items WHERE created_at <= $1 AND (deleted_at IS NULL OR deleted_at > $1) ORDER BY created_at DESC, id`, at)
+	if err != nil {
+		return nil, err
+	}
+	var out []Item
+	for rows.Next() {
+		it, err := scanItem(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, it)
+	}
+	rows.Close()
+	ends, err := events.Effective(ctx, q, events.Filter{SubjectType: Subject, Kinds: []string{KindEnd}, AsOf: at})
+	if err != nil {
+		return nil, err
+	}
+	ended := map[string]bool{}
+	for _, e := range ends {
+		ended[e.SubjectID] = true
+	}
+	for i := range out {
+		if !ended[out[i].ID] {
+			out[i].EndedOn = nil
+		}
+	}
+	return out, nil
+}

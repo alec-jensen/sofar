@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/alec-jensen/sofar/internal/budget"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
@@ -44,6 +45,9 @@ type data struct {
 	cfg    []budgetcfg.Version
 	goals  []budgetcfg.Goal
 	events map[civil.YearMonth][]eventRow
+	// today is "now" for the run; asOf is set when the data is a past reconstruction (S19.8).
+	today civil.Date
+	asOf  time.Time
 }
 
 type eventRow struct {
@@ -52,7 +56,7 @@ type eventRow struct {
 }
 
 func (s *Service) load(ctx context.Context, q events.DBTX) (*data, error) {
-	d := &data{}
+	d := &data{today: s.today()}
 	var err error
 	if d.kinds, err = s.accountKinds(ctx, q); err != nil {
 		return nil, err
@@ -161,7 +165,7 @@ func (s *Service) assemble(ctx context.Context, q events.DBTX, d *data, ym civil
 		}
 	}
 
-	evs, err := events.Effective(ctx, q, events.Filter{SubjectType: SubjectMonth, SubjectID: ym.String(), Kinds: []string{KindPlanOverride}})
+	evs, err := events.Effective(ctx, q, events.Filter{SubjectType: SubjectMonth, SubjectID: ym.String(), Kinds: []string{KindPlanOverride}, AsOf: d.asOf})
 	if err != nil {
 		return in, err
 	}
@@ -182,11 +186,11 @@ func (s *Service) assemble(ctx context.Context, q events.DBTX, d *data, ym civil
 		}
 	}
 	in.AbsorptionCauses = s.causes(d, ym, in.Lines.Standing)
-	if in.Learning, in.Partial, err = s.coverage(ctx, q, ym, d.kinds); err != nil {
+	if in.Learning, in.Partial, err = s.coverage(ctx, q, ym, d.kinds, d.asOf); err != nil {
 		return in, err
 	}
-	if ym == s.today().Month() {
-		t := s.today()
+	if ym == d.today.Month() {
+		t := d.today
 		in.Today = &t
 	}
 	return in, nil

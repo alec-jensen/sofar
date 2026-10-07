@@ -22,6 +22,7 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: recap
   - name: splits
   - name: receipts
 
@@ -1849,6 +1850,50 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/months/{ym}/as-of:
+    get:
+      tags: [recap]
+      summary: a month as it was at a past time, and how it differs now
+      operationId: monthAsOf
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }, { name: at, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/months/{ym}/recap:
+    get:
+      tags: [recap]
+      summary: the month recap
+      operationId: monthRecap
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/months/{ym}/recap.svg:
+    get:
+      tags: [recap]
+      summary: the month recap as an image
+      operationId: monthRecapImage
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }]
+      responses:
+        "200":
+          description: the image
+          content:
+            image/svg+xml:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/years/{year}/review:
+    get:
+      tags: [recap]
+      summary: the year in review
+      operationId: yearReview
+      security: [{ session: [] }]
+      parameters: [{ name: year, in: path, required: true, schema: { type: string } }]
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }

@@ -130,7 +130,17 @@ func Get(ctx context.Context, q DBTX, id int64) (Event, error) {
 type reversal struct{ id, target int64 }
 
 func reversals(ctx context.Context, q DBTX) ([]reversal, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, reverses FROM events WHERE reverses IS NOT NULL ORDER BY id`)
+	return reversalsAt(ctx, q, time.Time{})
+}
+
+// reversalsAt is the undo graph as it stood at a time (zero means now): an undo
+// made later does not exist yet.
+func reversalsAt(ctx context.Context, q DBTX, at time.Time) ([]reversal, error) {
+	query, args := `SELECT id, reverses FROM events WHERE reverses IS NOT NULL ORDER BY id`, []any(nil)
+	if !at.IsZero() {
+		query, args = `SELECT id, reverses FROM events WHERE reverses IS NOT NULL AND at <= $1 ORDER BY id`, []any{at}
+	}
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -209,12 +219,15 @@ type Filter struct {
 	Kinds       []string
 	Since       time.Time // inclusive, zero means no lower bound
 	Until       time.Time // exclusive, zero means no upper bound
+	// AsOf reads the log as it stood at a time: later events do not exist yet and
+	// later undos have not happened (S19.8). Zero means now.
+	AsOf time.Time
 }
 
 // Effective returns the events still in force (not reversed), excluding the
 // undo events themselves, ordered by (at, id).
 func Effective(ctx context.Context, q DBTX, f Filter) ([]Event, error) {
-	rs, err := reversals(ctx, q)
+	rs, err := reversalsAt(ctx, q, f.AsOf)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +258,9 @@ func Effective(ctx context.Context, q DBTX, f Filter) ([]Event, error) {
 	}
 	if !f.Until.IsZero() {
 		add("at < $%d", f.Until)
+	}
+	if !f.AsOf.IsZero() {
+		add("at <= $%d", f.AsOf)
 	}
 	query += ` ORDER BY at, id`
 	rows, err := q.QueryContext(ctx, query, args...)

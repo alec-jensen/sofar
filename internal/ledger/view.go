@@ -62,8 +62,10 @@ type Filter struct {
 	Month         *civil.YearMonth // resolved month, after overrides and zones
 	IncludeHidden bool
 	IDs           []string
-	Cursor        string // from a previous page
-	Limit         int    // 0 means no limit
+	// SeenBy keeps only transactions the app had seen by that time (as-of views, S19.8).
+	SeenBy time.Time
+	Cursor string // from a previous page
+	Limit  int    // 0 means no limit
 }
 
 // Page is one page of a view.
@@ -101,6 +103,9 @@ func (s *Service) View(ctx context.Context, f Filter) (Page, error) {
 	}
 	if len(f.IDs) > 0 {
 		where = append(where, "r.id = ANY("+arg(textArray(f.IDs))+"::uuid[])")
+	}
+	if !f.SeenBy.IsZero() {
+		where = append(where, "r.first_seen_at <= "+arg(f.SeenBy))
 	}
 	if f.Month != nil {
 		// The resolved month can differ from the posted date by an override or a

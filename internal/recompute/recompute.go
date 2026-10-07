@@ -82,10 +82,14 @@ func (s *Service) RecordEvent(ctx context.Context, tx *sql.Tx, actor events.Acto
 // coverage decides learning and partial (S18, S13): learning when no budget
 // account has data covering the previous full month; partial when only some do.
 // M2's account_coverage table refines this with real gaps.
-func (s *Service) coverage(ctx context.Context, q events.DBTX, ym civil.YearMonth, kinds map[string]string) (learning, partial bool, err error) {
+func (s *Service) coverage(ctx context.Context, q events.DBTX, ym civil.YearMonth, kinds map[string]string, asOf time.Time) (learning, partial bool, err error) {
+	seen, args := "", []any(nil)
+	if !asOf.IsZero() {
+		seen, args = " AND r.first_seen_at <= $1", []any{asOf}
+	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT a.id, min(r.posted_on) FROM accounts a JOIN raw_transactions r ON r.account_id = a.id
-		WHERE a.kind = 'budget' AND a.active GROUP BY a.id`)
+		WHERE a.kind = 'budget' AND a.active`+seen+` GROUP BY a.id`, args...)
 	if err != nil {
 		return false, false, err
 	}

@@ -8,8 +8,10 @@ package links
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/alec-jensen/sofar/internal/events"
 )
@@ -420,4 +422,58 @@ func LoadNet(ctx context.Context, q events.DBTX) (Net, error) {
 		n.Expense[ExpenseKey(e, pp)] += a
 	}
 	return n, pend.Err()
+}
+
+// LoadNetAsOf reads the active links as they stood at a time: a link counts if it existed by then, in the
+// state the decisions up to then had left it (S19.8). Receivables treated as netted now are left out,
+// because that choice is not kept as history.
+func LoadNetAsOf(ctx context.Context, q events.DBTX, at time.Time) (Net, error) {
+	n := Net{Expense: map[string]int64{}, Payment: map[string]int64{}}
+	evs, err := events.Effective(ctx, q, events.Filter{SubjectType: Subject, Kinds: []string{KindCreate, KindState}, AsOf: at})
+	if err != nil {
+		return n, err
+	}
+	state := map[string]string{}
+	for _, e := range evs {
+		var p struct {
+			State string `json:"state"`
+			To    string `json:"to"`
+		}
+		if json.Unmarshal(e.Payload, &p) != nil {
+			continue
+		}
+		if e.Kind == KindCreate {
+			state[e.SubjectID] = p.State
+		} else {
+			state[e.SubjectID] = p.To
+		}
+	}
+	rows, err := q.QueryContext(ctx, `SELECT id, expense_txn_id, part_no, payment_txn_id, amount, state FROM links WHERE created_at <= $1`, at)
+	if err != nil {
+		return n, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var e, p, st string
+		var part sql.NullInt32
+		var a int64
+		if err = rows.Scan(&id, &e, &part, &p, &a, &st); err != nil {
+			return n, err
+		}
+		if s, ok := state[fmt.Sprint(id)]; ok {
+			st = s
+		}
+		if st != Tentative && st != Confirmed {
+			continue
+		}
+		var pp *int
+		if part.Valid {
+			v := int(part.Int32)
+			pp = &v
+		}
+		n.Expense[ExpenseKey(e, pp)] += a
+		n.Payment[p] += a
+	}
+	return n, rows.Err()
 }

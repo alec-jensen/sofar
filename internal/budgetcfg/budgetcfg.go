@@ -489,3 +489,48 @@ func (s *Service) finish(ctx context.Context, tx *sql.Tx, actor events.Actor, id
 	_, err = events.Append(ctx, tx, s.Reg, events.New{Actor: actor, Kind: KindGoalChange, SubjectType: "goal", SubjectID: id, Payload: GoalChange{GoalID: id, Change: change}})
 	return err
 }
+
+// VersionsAsOf loads the config versions that were live at a time.
+func VersionsAsOf(ctx context.Context, q events.DBTX, at time.Time) ([]Version, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, kind, effective_month, payload FROM config_versions WHERE created_at <= $1 AND (deleted_at IS NULL OR deleted_at > $1) ORDER BY effective_month, id`, at)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Version
+	for rows.Next() {
+		var v Version
+		var from time.Time
+		var payload []byte
+		if err = rows.Scan(&v.ID, &v.Kind, &from, &payload); err != nil {
+			return nil, err
+		}
+		v.From, v.Payload = civil.DateOf(from).Month(), payload
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// ListGoalsAsOf lists the goals that existed at a time (later edits to their versions are not kept as history).
+func ListGoalsAsOf(ctx context.Context, q events.DBTX, at time.Time) ([]Goal, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+goalCols+` FROM goals WHERE created_at <= $1 ORDER BY priority, created_month, id`, at)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Goal
+	for rows.Next() {
+		g, err := scanGoal(rows)
+		if err != nil {
+			return nil, err
+		}
+		if g.CompletedOn != nil && !g.CompletedOn.Before(civil.DateOf(at)) {
+			g.CompletedOn = nil
+		}
+		if g.AbandonedOn != nil && !g.AbandonedOn.Before(civil.DateOf(at)) {
+			g.AbandonedOn = nil
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
