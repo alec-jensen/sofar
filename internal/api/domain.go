@@ -18,6 +18,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
+	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
@@ -46,6 +47,8 @@ func WithDomain(d Deps) Deps {
 	d.Transfers.Now = d.Recompute.Now
 	d.Matching = matching.New(d.DB, d.Transfers, d.Reimburse)
 	d.Matching.Now = d.Recompute.Now
+	d.Reminders = reminders.New(d.DB, d.Recompute, nil, d.Recompute.Home)
+	d.Reminders.Now = d.Recompute.Now
 	d.Ingest = ingest.New(d.DB, reg, d.Recompute.Home)
 	d.Ingest.Now = d.Recompute.Now
 	d.Ingest.OnChange = d.Matching.Enqueue

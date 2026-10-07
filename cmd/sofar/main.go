@@ -24,13 +24,14 @@ import (
 	"github.com/alec-jensen/sofar/internal/config"
 	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/jobs"
-	"github.com/alec-jensen/sofar/internal/logging"
 	"github.com/alec-jensen/sofar/internal/legacyimport"
+	"github.com/alec-jensen/sofar/internal/logging"
 	"github.com/alec-jensen/sofar/internal/matching"
 	"github.com/alec-jensen/sofar/internal/metrics"
 	"github.com/alec-jensen/sofar/internal/netguard"
 	"github.com/alec-jensen/sofar/internal/notify"
 	"github.com/alec-jensen/sofar/internal/recompute"
+	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/rollover"
 	"github.com/alec-jensen/sofar/internal/store"
 	"github.com/alec-jensen/sofar/internal/syncer"
@@ -203,11 +204,20 @@ func serve(args []string) error {
 		deps.Syncer.HTTP = nil
 		q.Register(syncer.ScheduledKind, syncer.Handler(deps.Syncer))
 		q.Register(syncer.ManualKind, syncer.Handler(deps.Syncer))
+		deps.Reminders.Send = func(ctx context.Context, p notify.Payload) error {
+			if !push.Configured() {
+				return nil
+			}
+			_, err := push.Send(ctx, p, 86400)
+			return err
+		}
+		q.Register(reminders.Kind, reminders.Handler(deps.Reminders))
 		q.Register(matching.RunKind, matching.Handler(deps.Matching, log))
 		q.Register(matching.NightlyKind, matching.Handler(deps.Matching, log))
 		sched := jobs.NewScheduler(db, log, cfg.HomeTZ)
 		sched.Add(categorize.NightlyPeriodic())
 		sched.Add(matching.NightlyPeriodic())
+		sched.Add(reminders.Periodic())
 		sched.Add(syncer.Periodic())
 		sched.Add(rollover.Periodic())
 		go q.Run(ctx, 5*time.Second)

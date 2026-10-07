@@ -1288,6 +1288,65 @@ paths:
                   source: { type: string, nullable: true }
                   per_day_after: { type: integer, format: int64 }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/sync/changes:
+    get:
+      tags: [sync]
+      summary: what changed since a cursor, for a client that was offline
+      operationId: syncChanges
+      security: [{ session: [] }]
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [cursor, full_resync, changed_subjects, changed_transactions, review_count]
+                properties:
+                  cursor: { type: integer, format: int64 }
+                  full_resync: { type: boolean }
+                  changed_subjects: { type: array, items: { type: string } }
+                  changed_transactions: { type: array, items: { type: string } }
+                  review_count: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/stream:
+    get:
+      tags: [sync]
+      summary: server-sent events; a changed event carries a new cursor
+      operationId: stream
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: an event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/settings/notifications:
+    get:
+      tags: [settings]
+      summary: notification preferences
+      operationId: getNotifications
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [settings]
+      summary: set notification preferences
+      operationId: putNotifications
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPrefs" }
+      responses:
+        "200": { $ref: "#/components/responses/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/imports:
     post:
       tags: [imports]
@@ -2090,6 +2149,11 @@ components:
         application/json:
           schema: { type: object, additionalProperties: false }
   responses:
+    NotificationPrefs:
+      description: ok
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotificationPrefs" }
     ReviewResult:
       description: ok
       content:
@@ -2159,6 +2223,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    NotificationPrefs:
+      type: object
+      additionalProperties: false
+      required: [reminder_hour, quiet_from, quiet_to, enabled, away_days, alerts]
+      properties:
+        reminder_hour: { type: integer, minimum: 0, maximum: 23 }
+        quiet_from: { type: integer, minimum: 0, maximum: 23 }
+        quiet_to: { type: integer, minimum: 0, maximum: 23 }
+        enabled: { type: boolean }
+        away_days: { type: integer, minimum: 1, maximum: 60 }
+        alerts: { type: boolean }
     Connection:
       type: object
       additionalProperties: false

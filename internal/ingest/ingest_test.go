@@ -389,3 +389,18 @@ func TestS19_2_CoverageAndBalanceSnapshots(t *testing.T) {
 		t.Fatalf("a new account is tracked until the owner confirms it: %s %s", kind, sub)
 	}
 }
+
+// A review the user made while offline arrives after a sync already touched the
+// row: the decision stays, whatever order they land in (S16).
+func TestS16_ReviewDecisionBeatsSyncUpdate(t *testing.T) {
+	e := setup(t)
+	e.apply(true, provider.AccountBatch{Account: acct("a1"), Txns: []provider.Txn{tx("a", 3, -2500, "GROCERY STORE")}})
+	id := e.idOf("a")
+	e.apply(true, provider.AccountBatch{Account: acct("a1"), Txns: []provider.Txn{tx("a", 3, -2600, "GROCERY STORE")}}) // sync update first
+	e.label(id, "groceries")                                                                                            // the queued review lands after
+	e.apply(true, provider.AccountBatch{Account: acct("a1"), Txns: []provider.Txn{tx("a", 3, -2700, "GROCERY STORE")}}) // and another update
+	g, _ := e.led.Get(context.Background(), id)
+	if g.CategoryID != "groceries" || g.ReviewedAt == nil || g.Amount != -2700 {
+		t.Fatalf("the explicit decision stands and the bank's numbers follow: %+v", g)
+	}
+}

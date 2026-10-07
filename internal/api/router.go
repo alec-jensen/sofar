@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
+	"github.com/alec-jensen/sofar/internal/reminders"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
@@ -59,8 +61,11 @@ type Deps struct {
 	Reimburse      *reimburse.Service
 	Transfers      *transfers.Service
 	Matching       *matching.Service
-	Ingest         *ingest.Service
-	Syncer         *syncer.Service
+	Reminders      *reminders.Service
+	// StreamPoll is how often the event stream checks for changes (3s by default).
+	StreamPoll time.Duration
+	Ingest     *ingest.Service
+	Syncer     *syncer.Service
 	// Box seals the bank access URL; sync is off without it.
 	Box    *crypt.Box
 	Events *events.Registry
@@ -175,6 +180,11 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/connections/simplefin/claim", s.protect(s.claimSimplefin))
 	m.Handle("DELETE /api/v1/connections/{id}", s.protect(s.deleteConnection))
 	m.Handle("POST /api/v1/sync", s.protect(s.syncNow))
+
+	m.Handle("GET /api/v1/settings/notifications", s.protect(s.getNotifPrefs))
+	m.Handle("PUT /api/v1/settings/notifications", s.protect(s.idempotent(s.putNotifPrefs)))
+	m.Handle("GET /api/v1/sync/changes", s.protect(s.syncChanges))
+	m.Handle("GET /api/v1/stream", s.protect(s.stream))
 
 	m.Handle("GET /api/v1/owed", s.protect(s.owed))
 	m.Handle("POST /api/v1/receivables", s.protect(s.idempotent(s.createReceivable)))
