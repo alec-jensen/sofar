@@ -22,6 +22,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/recurring"
 	"github.com/alec-jensen/sofar/internal/reimburse"
 	"github.com/alec-jensen/sofar/internal/reminders"
+	"github.com/alec-jensen/sofar/internal/search"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/transfers"
 )
@@ -56,6 +57,8 @@ func WithDomain(d Deps) Deps {
 	d.Health.Now = d.Recompute.Now
 	d.Reminders = reminders.New(d.DB, d.Recompute, nil, d.Recompute.Home)
 	d.Reminders.Now = d.Recompute.Now
+	d.Search = search.New(d.DB, reg, d.Ledger, d.Links, d.Recompute.Home)
+	d.Search.Now = d.Recompute.Now
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,

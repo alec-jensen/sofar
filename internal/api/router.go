@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/search"
 	"net/http"
 	"time"
 
@@ -68,6 +69,7 @@ type Deps struct {
 	Cash           *cashflow.Service
 	Health         *health.Service
 	Alerts         *alerts.Service
+	Search         *search.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
 	Ingest     *ingest.Service
@@ -189,6 +191,12 @@ func (s *server) routes() {
 
 	m.Handle("GET /api/v1/settings/notifications", s.protect(s.getNotifPrefs))
 	m.Handle("PUT /api/v1/settings/notifications", s.protect(s.idempotent(s.putNotifPrefs)))
+	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
+	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
+	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))
+	m.Handle("PUT /api/v1/saved-searches/{id}", s.protect(s.idempotent(s.editSaved)))
+	m.Handle("DELETE /api/v1/saved-searches/{id}", s.protect(s.idempotent(s.deleteSaved)))
+	m.Handle("POST /api/v1/transactions/bulk", s.protect(s.idempotent(s.bulkEdit)))
 	m.Handle("GET /api/v1/alerts", s.protect(s.listAlerts))
 	m.Handle("PUT /api/v1/alerts/quiet-hours", s.protect(s.idempotent(s.putQuietHours)))
 	m.Handle("PUT /api/v1/alerts/{id}", s.protect(s.idempotent(s.putAlert)))

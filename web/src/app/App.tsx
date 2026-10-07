@@ -17,6 +17,8 @@ import { Accounts, Activity, Bills, Rules } from "../screens/Lists";
 import Settings from "../screens/Settings";
 import { Buy, Insights, Onboarding } from "../screens/Other";
 import Add from "../screens/Add";
+import Search from "../screens/Search";
+import Palette from "./Palette";
 
 const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
   { screen: "home", label: "home", icon: HomeIcon },
@@ -25,6 +27,7 @@ const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
   { screen: "owed", label: "owed", icon: Users },
 ];
 const MORE: { screen: Screen; label: string }[] = [
+  { screen: "search", label: "search and bulk edit" },
   { screen: "add", label: "add a transaction" },
   { screen: "uncategorized", label: "uncategorized" },
   { screen: "cover", label: "cover an overspend" },
@@ -99,7 +102,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
 }
 
 function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => void }) {
-  const { screen } = useRoute();
+  const { screen, param } = useRoute();
   const [more, setMore] = useState(false);
   const count = useResource<{ review_count: number }>("/sync/changes");
   const [locked, setLocked] = useState(() => getLock().enabled);
@@ -141,6 +144,7 @@ function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => vo
     onboarding: <Onboarding />,
     buy: <Buy />,
     add: <Add shared={shared?.text} />,
+    search: <Search key={param} initial={decodeURIComponent(param)} />,
   }[screen];
   const review = count.data?.review_count ?? 0;
   return (
@@ -152,6 +156,7 @@ function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => vo
         </div>
       </header>
       <main className="main">{more ? <More /> : body}</main>
+      <Palette />
       <nav className="tabbar" aria-label="main">
         {TABS.map((t) => (
           <button key={t.screen} className="tab" aria-current={screen === t.screen && !more ? "page" : undefined} onClick={() => (setMore(false), navigate(t.screen))}>

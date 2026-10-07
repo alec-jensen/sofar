@@ -20,6 +20,8 @@ tags:
   - name: budget
   - name: recurring
   - name: money
+  - name: alerts
+  - name: search
 
 paths:
   /healthz:
@@ -1553,6 +1555,77 @@ paths:
       operationId: runScenarios
       security: [{ session: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Obj" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/search:
+    get:
+      tags: [search]
+      summary: structured search over transactions with totals
+      operationId: searchTransactions
+      security: [{ session: [] }]
+      parameters: [{ name: q, in: query, schema: { type: string, maxLength: 500 } }, { name: cursor, in: query, schema: { type: string } }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/saved-searches:
+    get:
+      tags: [search]
+      summary: saved searches, smart lists and views
+      operationId: listSaved
+      security: [{ session: [] }]
+      parameters: [{ name: counts, in: query, schema: { type: boolean } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [search]
+      summary: save a search
+      operationId: createSaved
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/saved-searches/{id}:
+    put:
+      tags: [search]
+      summary: edit a saved search
+      operationId: editSaved
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [search]
+      summary: remove a saved search
+      operationId: deleteSaved
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/transactions/bulk:
+    post:
+      tags: [search]
+      summary: one change to many transactions as one undoable event; dry_run previews
+      operationId: bulkEdit
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }

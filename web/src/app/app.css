@@ -179,3 +179,11 @@ label.field { display: grid; gap: 4px; font-size: 0.9rem; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .swipe-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 12px; }
 .grow { flex: 1; min-inline-size: 0; }
+
+/* search, bulk edit and the command palette */
+.bulkbar { position: sticky; inset-block-end: 72px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.palette { display: grid; gap: 12px; max-block-size: 70dvh; overflow: auto; }
+.palette ul { margin: 0; padding: 0; list-style: none; }
+.palette li { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 10px; cursor: pointer; min-block-size: var(--tap); }
+.palette-on { background: var(--surface-2); }
+kbd { font: inherit; font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink-2); }

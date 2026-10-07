@@ -18,6 +18,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/receivables"
 	"github.com/alec-jensen/sofar/internal/recompute"
 	"github.com/alec-jensen/sofar/internal/recurring"
+	"github.com/alec-jensen/sofar/internal/search"
 )
 
 func eventID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -175,6 +176,17 @@ func (s *server) reverse(w http.ResponseWriter, r *http.Request, redo bool) {
 			} else {
 				out, err = s.Counterparties.Undo(ctx, tx, events.ActorUser, id)
 			}
+			return
+		}) {
+			return
+		}
+	case search.KindBulk:
+		if redo {
+			httpx.Fail(w, http.StatusUnprocessableEntity, "not_undoable", "Apply the change again instead.")
+			return
+		}
+		if !s.withTx(w, r, func(ctx context.Context, tx *sql.Tx) (err error) {
+			out, err = s.Search.UndoBulk(ctx, tx, events.ActorUser, id)
 			return
 		}) {
 			return
