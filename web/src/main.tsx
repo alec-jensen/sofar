@@ -1,19 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import Shell from "./shell/Shell";
-import "./styles.css";
+import App from "./app/App";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Shell />
+    <App />
   </React.StrictMode>,
 );
 if ("serviceWorker" in navigator)
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(console.error);
   });
-
-import "./minimal.css";
-import "./dashboard-refresh.css";
-import "./buy.css";
-import "./design-match.css";
-import "./features.css";

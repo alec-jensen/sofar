@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "./motion";
 
 export default function RollingNumber({ value, format, className }: { value: number; format: (value: number) => string; className?: string }) {
-  const [display, setDisplay] = useState(() => reducedMotion() ? value : 0);
+  const [display, setDisplay] = useState(() => value);
   const current = useRef(display);
   useEffect(() => {
     if (reducedMotion() || !Number.isFinite(value)) {
