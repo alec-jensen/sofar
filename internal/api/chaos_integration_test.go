@@ -4,6 +4,8 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"sync"
 	"testing"
 	"time"
@@ -99,4 +101,68 @@ func TestA9_5_ConnectionsDroppedMidRecomputeLeaveNoHalfState(t *testing.T) {
 	if got != want {
 		t.Fatal("the numbers after a disturbed run differ from an undisturbed one")
 	}
+}
+
+// A9.6: replaying the event log reproduces exactly the state the app holds. After edits, an undo and a redo, the
+// months rebuilt from the log as of now are the months the app stored.
+func TestA9_6_ReplayOfTheEventLogReproducesTheLiveState(t *testing.T) {
+	c := signedIn(t)
+	ctx := context.Background()
+	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
+	c.seedMonths(acct)
+	month := time.Now().Format("2006-01")
+	a := c.must("POST", "/api/v1/transactions", fmt.Sprintf(`{"account_id":%q,"date":"%s-01","amount":-4500,"description":"COFFEE"}`, acct, month), 201)
+	c.must("PATCH", "/api/v1/transactions/"+str(a["id"]), `{"category_id":"dining_out","reviewed":true}`, 200)
+	b := c.must("POST", "/api/v1/transactions", fmt.Sprintf(`{"account_id":%q,"date":"%s-02","amount":-30000,"description":"TV"}`, acct, month), 201)
+	c.must("PATCH", "/api/v1/transactions/"+str(b["id"]), `{"category_id":"shopping","reviewed":true}`, 200)
+	c.must("PATCH", "/api/v1/transactions/"+str(a["id"]), `{"category_id":"groceries"}`, 200)
+	var evID int
+	c.srv.DB.QueryRow(`SELECT max(id) FROM events WHERE kind = 'overlay.set_category'`).Scan(&evID)
+	c.must("POST", "/api/v1/months/"+month+"/plan-override", `{"cents":123456,"note":"a raise"}`, 200)
+	// undo the recategorization, then redo it, then change a decision again
+	un := c.must("POST", fmt.Sprintf("/api/v1/events/%d/undo", evID), `{}`, 200)
+	c.must("POST", fmt.Sprintf("/api/v1/events/%d/redo", int(un["event_id"].(float64))), `{}`, 200)
+	c.must("PATCH", "/api/v1/transactions/"+str(b["id"]), `{"category_id":"home_household"}`, 200)
+
+	if _, err := c.srv.Recompute.RecomputeAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	for _, ym := range []string{previousMonth(month), month} {
+		live := c.must("GET", "/api/v1/months/"+ym+"/explain", "", 200)
+		got := c.must("GET", "/api/v1/months/"+ym+"/as-of?at="+url.QueryEscape(at.UTC().Format(time.RFC3339Nano)), "", 200)
+		then := got["then"].(map[string]any)
+		for _, f := range []string{"spend_left", "plan", "pot", "per_day"} {
+			lv, ok1 := live[f].(float64)
+			tv, ok2 := then[camel(f)].(float64)
+			if ok1 && ok2 && lv != tv {
+				t.Errorf("%s %s: the app holds %v, replaying the log gives %v", ym, f, lv, tv)
+			}
+		}
+		if ch, _ := got["changes"].([]any); len(ch) != 0 {
+			t.Errorf("%s: replaying the log as of now differs from the live month: %v", ym, ch)
+		}
+	}
+}
+
+func previousMonth(ym string) string {
+	t, _ := time.Parse("2006-01", ym)
+	return t.AddDate(0, -1, 0).Format("2006-01")
+}
+
+func camel(s string) string {
+	out, up := "", true
+	for _, r := range s {
+		if r == '_' {
+			up = true
+			continue
+		}
+		if up {
+			out += string(r - 32)
+			up = false
+		} else {
+			out += string(r)
+		}
+	}
+	return out
 }

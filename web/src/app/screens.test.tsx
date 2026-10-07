@@ -257,7 +257,7 @@ describe("other screens", () => {
     expect(api.calls.some((c) => c.path === "/rules" && c.method === "POST")).toBe(false);
   });
 
-  it("onboarding is resumable and skippable", async () => {
+  it("S19.7 onboarding is resumable and skippable", async () => {
     mockApi({ "GET /connections": { items: [] } });
     const { unmount } = wrap(<Onboarding />);
     expect(await screen.findByText(/step 1 of 8/)).toBeInTheDocument();
