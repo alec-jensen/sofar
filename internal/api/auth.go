@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/alec-jensen/sofar/internal/auth"
 	"github.com/alec-jensen/sofar/internal/httpx"
@@ -29,6 +30,10 @@ func (s *server) setCookie(w http.ResponseWriter, token string, maxAge int) {
 
 func (s *server) protect(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isBearer(r) {
+			s.bearer(w, r, h)
+			return
+		}
 		ok, err := s.Auth.Authenticate(r.Context(), s.token(r))
 		if err != nil {
 			httpx.Fail(w, http.StatusServiceUnavailable, "unavailable", "Database unavailable.")
@@ -42,12 +47,35 @@ func (s *server) protect(h http.HandlerFunc) http.Handler {
 	})
 }
 
+// bearer authenticates an API token: it must be valid, allowed to make this request, and inside its rate.
+func (s *server) bearer(w http.ResponseWriter, r *http.Request, h http.HandlerFunc) {
+	p, err := s.Tokens.Authenticate(r.Context(), strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if err != nil {
+		httpx.Fail(w, http.StatusServiceUnavailable, "unavailable", "Database unavailable.")
+		return
+	}
+	if p == nil {
+		httpx.Fail(w, http.StatusUnauthorized, "unauthenticated", "That token is not valid.")
+		return
+	}
+	if err := p.Allows(r.Method, r.URL.Path); err != nil {
+		httpx.Fail(w, http.StatusForbidden, "forbidden_scope", "That token is not allowed to do that.")
+		return
+	}
+	if err := s.Tokens.Limit(p); err != nil {
+		w.Header().Set("Retry-After", "60")
+		httpx.Fail(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Try again in a minute.")
+		return
+	}
+	h(w, withPrincipal(r, p))
+}
+
 var authStatusCodes = map[string]int{
 	"invalid_input": http.StatusBadRequest, "setup_key": http.StatusForbidden, "already_set_up": http.StatusConflict,
 	"bad_credentials": http.StatusUnauthorized, "bad_password": http.StatusUnauthorized, "stale_code": http.StatusUnauthorized,
 	"totp_already_on": http.StatusConflict, "totp_already_off": http.StatusConflict, "totp_not_started": http.StatusBadRequest,
 	"bad_code": http.StatusBadRequest, "totp_required": http.StatusConflict, "short_password": http.StatusBadRequest,
-	"unauthenticated": http.StatusUnauthorized,
+	"unauthenticated": http.StatusUnauthorized, "step_up_required": http.StatusForbidden, "not_found": http.StatusNotFound,
 }
 
 // failure answers an error from the auth service. Credential failures are

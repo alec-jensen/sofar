@@ -39,6 +39,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/tax"
 	"github.com/alec-jensen/sofar/internal/transfers"
 	"github.com/alec-jensen/sofar/internal/trips"
+	"github.com/alec-jensen/sofar/internal/webhooks"
 )
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -67,7 +68,7 @@ func (s *server) withTx(w http.ResponseWriter, r *http.Request, fn func(ctx cont
 func (s *server) fail(w http.ResponseWriter, err error) {
 	var pg *pgconn.PgError
 	switch {
-	case errors.Is(err, ledger.ErrNotFound), errors.Is(err, accounts.ErrNotFound), errors.Is(err, categories.ErrNotFound), errors.Is(err, manual.ErrNotFound), errors.Is(err, events.ErrNotFound), errors.Is(err, recurring.ErrNotFound), errors.Is(err, budgetcfg.ErrNotFound), errors.Is(err, categorize.ErrNotFound), errors.Is(err, rules.ErrNotFound), errors.Is(err, links.ErrNotFound), errors.Is(err, receivables.ErrNotFound), errors.Is(err, counterparties.ErrNotFound), errors.Is(err, reimburse.ErrNotFound), errors.Is(err, transfers.ErrNotFound), errors.Is(err, search.ErrNotFound), errors.Is(err, networth.ErrNotFound), errors.Is(err, trips.ErrNotFound), errors.Is(err, tax.ErrNotFound), errors.Is(err, softtargets.ErrNotFound), errors.Is(err, reports.ErrNotFound), errors.Is(err, subs.ErrNotFound), errors.Is(err, receipts.ErrNotFound), errors.Is(err, splits.ErrNotFound):
+	case errors.Is(err, ledger.ErrNotFound), errors.Is(err, accounts.ErrNotFound), errors.Is(err, categories.ErrNotFound), errors.Is(err, manual.ErrNotFound), errors.Is(err, events.ErrNotFound), errors.Is(err, recurring.ErrNotFound), errors.Is(err, budgetcfg.ErrNotFound), errors.Is(err, categorize.ErrNotFound), errors.Is(err, rules.ErrNotFound), errors.Is(err, links.ErrNotFound), errors.Is(err, receivables.ErrNotFound), errors.Is(err, counterparties.ErrNotFound), errors.Is(err, reimburse.ErrNotFound), errors.Is(err, transfers.ErrNotFound), errors.Is(err, search.ErrNotFound), errors.Is(err, webhooks.ErrNotFound), errors.Is(err, networth.ErrNotFound), errors.Is(err, trips.ErrNotFound), errors.Is(err, tax.ErrNotFound), errors.Is(err, softtargets.ErrNotFound), errors.Is(err, reports.ErrNotFound), errors.Is(err, subs.ErrNotFound), errors.Is(err, receipts.ErrNotFound), errors.Is(err, splits.ErrNotFound):
 		httpx.Fail(w, http.StatusNotFound, "not_found", "Not found.")
 	case errors.Is(err, links.ErrExceeds):
 		httpx.Fail(w, http.StatusUnprocessableEntity, "exceeds_remaining", "That is more than what is left to pay back. Confirm to override.")
@@ -81,7 +82,7 @@ func (s *server) fail(w http.ResponseWriter, err error) {
 		httpx.Fail(w, http.StatusConflict, "event_state", "That change is already in the state you asked for.")
 	case errors.Is(err, manual.ErrNotManual):
 		httpx.Fail(w, http.StatusUnprocessableEntity, "not_manual", "Only transactions you entered yourself can be edited.")
-	case errors.Is(err, ledger.ErrInvalid), errors.Is(err, categories.ErrInvalid), errors.Is(err, accounts.ErrInvalid), errors.Is(err, manual.ErrInvalid), errors.Is(err, recurring.ErrInvalid), errors.Is(err, budgetcfg.ErrInvalid), errors.Is(err, categorize.ErrInvalid), errors.Is(err, rules.ErrInvalid), errors.Is(err, health.ErrInvalid), errors.Is(err, links.ErrInvalid), errors.Is(err, receivables.ErrInvalid), errors.Is(err, counterparties.ErrInvalid), errors.Is(err, reimburse.ErrInvalid), errors.Is(err, transfers.ErrInvalid), errors.Is(err, search.ErrInvalid), errors.Is(err, networth.ErrInvalid), errors.Is(err, trips.ErrInvalid), errors.Is(err, tax.ErrInvalid), errors.Is(err, softtargets.ErrInvalid), errors.Is(err, reports.ErrInvalid), errors.Is(err, subs.ErrInvalid), errors.Is(err, receipts.ErrInvalid), errors.Is(err, splits.ErrInvalid), errors.Is(err, errBadRequest):
+	case errors.Is(err, ledger.ErrInvalid), errors.Is(err, categories.ErrInvalid), errors.Is(err, accounts.ErrInvalid), errors.Is(err, manual.ErrInvalid), errors.Is(err, recurring.ErrInvalid), errors.Is(err, budgetcfg.ErrInvalid), errors.Is(err, categorize.ErrInvalid), errors.Is(err, rules.ErrInvalid), errors.Is(err, health.ErrInvalid), errors.Is(err, links.ErrInvalid), errors.Is(err, receivables.ErrInvalid), errors.Is(err, counterparties.ErrInvalid), errors.Is(err, reimburse.ErrInvalid), errors.Is(err, transfers.ErrInvalid), errors.Is(err, search.ErrInvalid), errors.Is(err, webhooks.ErrInvalid), errors.Is(err, networth.ErrInvalid), errors.Is(err, trips.ErrInvalid), errors.Is(err, tax.ErrInvalid), errors.Is(err, softtargets.ErrInvalid), errors.Is(err, reports.ErrInvalid), errors.Is(err, subs.ErrInvalid), errors.Is(err, receipts.ErrInvalid), errors.Is(err, splits.ErrInvalid), errors.Is(err, errBadRequest):
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", cleanMessage(err))
 	case errors.As(err, &pg) && pg.Code == "23503":
 		httpx.Fail(w, http.StatusBadRequest, "unknown_reference", "That category or account does not exist.")

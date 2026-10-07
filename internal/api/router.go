@@ -6,8 +6,11 @@ import (
 	"context"
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/assistant"
 	"github.com/alec-jensen/sofar/internal/fx"
 	"github.com/alec-jensen/sofar/internal/networth"
+	"github.com/alec-jensen/sofar/internal/oidcauth"
+	"github.com/alec-jensen/sofar/internal/passkeys"
 	"github.com/alec-jensen/sofar/internal/pending"
 	"github.com/alec-jensen/sofar/internal/play"
 	"github.com/alec-jensen/sofar/internal/recap"
@@ -18,7 +21,9 @@ import (
 	"github.com/alec-jensen/sofar/internal/splits"
 	"github.com/alec-jensen/sofar/internal/subs"
 	"github.com/alec-jensen/sofar/internal/tax"
+	"github.com/alec-jensen/sofar/internal/tokens"
 	"github.com/alec-jensen/sofar/internal/trips"
+	"github.com/alec-jensen/sofar/internal/webhooks"
 	"net/http"
 	"time"
 
@@ -93,6 +98,11 @@ type Deps struct {
 	Tax            *tax.Service
 	SoftTargets    *softtargets.Service
 	Pending        *pending.Service
+	Tokens         *tokens.Service
+	Webhooks       *webhooks.Service
+	Assistant      *assistant.Service
+	Passkeys       *passkeys.Service
+	OIDC           *oidcauth.Service
 	Receipts       *receipts.Service
 	// StreamPoll is how often the event stream checks for changes (3s by default).
 	StreamPoll time.Duration
@@ -119,6 +129,9 @@ func New(d Deps) http.Handler {
 		d.Throttle = auth.NewThrottle()
 	}
 	s := &server{Deps: d, mux: http.NewServeMux()}
+	if d.Assistant != nil {
+		d.Assistant.Tools = s.tools()
+	}
 	s.routes()
 	return s.middleware(s.mux)
 }
@@ -317,6 +330,44 @@ func (s *server) routes() {
 	m.Handle("DELETE /api/v1/soft-targets/{id}", s.protect(s.idempotent(s.deleteSoftTarget)))
 	m.Handle("GET /api/v1/pending", s.protect(s.pendingStrip))
 	m.Handle("PUT /api/v1/pending/settings", s.protect(s.idempotent(s.putPendingSettings)))
+	m.Handle("POST /api/v1/security/step-up", s.protect(s.idempotent(s.doStepUp)))
+	m.Handle("POST /api/v1/security/panic-lock", s.protect(s.panicLock))
+	m.Handle("GET /api/v1/security/login-history", s.protect(s.loginHistory))
+	m.Handle("GET /api/v1/audit", s.protect(s.auditLog))
+	m.Handle("GET /api/v1/sessions", s.protect(s.listSessions))
+	m.Handle("DELETE /api/v1/sessions/{id}", s.protect(s.revokeSession))
+	m.Handle("GET /api/v1/tokens", s.protect(s.listTokens))
+	m.Handle("POST /api/v1/tokens", s.protect(s.createToken))
+	m.Handle("DELETE /api/v1/tokens/{id}", s.protect(s.revokeToken))
+	m.Handle("GET /api/v1/webhooks", s.protect(s.listWebhooks))
+	m.Handle("POST /api/v1/webhooks", s.protect(s.createWebhook))
+	m.Handle("PATCH /api/v1/webhooks/{id}", s.protect(s.idempotent(s.enableWebhook)))
+	m.Handle("DELETE /api/v1/webhooks/{id}", s.protect(s.idempotent(s.deleteWebhook)))
+	m.Handle("POST /api/v1/webhooks/{id}/test", s.protect(s.testWebhook))
+	m.Handle("GET /api/v1/webhooks/{id}/deliveries", s.protect(s.webhookDeliveries))
+	m.Handle("POST /api/v1/webhooks/deliveries/{delivery}/replay", s.protect(s.idempotent(s.replayWebhook)))
+	m.Handle("POST /api/v1/mcp", s.protect(s.mcp))
+	m.Handle("GET /api/v1/assistant-settings", s.protect(s.getAssistant))
+	m.Handle("PUT /api/v1/assistant-settings", s.protect(s.putAssistant))
+	m.Handle("GET /api/v1/assistant-settings/audit", s.protect(s.assistantAudit))
+	m.Handle("POST /api/v1/assistant/ask", s.protect(s.assistantAsk))
+	m.Handle("POST /api/v1/assistant/search", s.protect(s.assistantSearch))
+	m.Handle("POST /api/v1/assistant/rule-draft", s.protect(s.assistantRuleDraft))
+	m.Handle("GET /api/v1/assistant/narrative/{ym}", s.protect(s.assistantNarrative))
+	m.Handle("POST /api/v1/assistant/suggest-merchant", s.protect(s.suggestMerchant))
+	m.Handle("POST /api/v1/passkeys/register/begin", s.protect(s.passkeyRegisterBegin))
+	m.Handle("POST /api/v1/passkeys/register/finish", s.protect(s.passkeyRegisterFinish))
+	m.Handle("GET /api/v1/passkeys", s.protect(s.listPasskeys))
+	m.Handle("DELETE /api/v1/passkeys/{id}", s.protect(s.deletePasskey))
+	m.HandleFunc("POST /api/v1/auth/passkey/begin", s.passkeyLoginBegin)
+	m.HandleFunc("POST /api/v1/auth/passkey/finish", s.passkeyLoginFinish)
+	m.Handle("GET /api/v1/oidc", s.protect(s.getOIDC))
+	m.Handle("PUT /api/v1/oidc", s.protect(s.putOIDC))
+	m.Handle("POST /api/v1/oidc/link", s.protect(s.oidcLinkStart))
+	m.Handle("DELETE /api/v1/oidc/link", s.protect(s.oidcUnlink))
+	m.HandleFunc("GET /api/v1/auth/oidc/start", s.oidcStart)
+	m.HandleFunc("GET /api/v1/auth/oidc/callback", s.oidcCallback)
+	m.Handle("GET /api/v1/diagnostics", s.protect(s.diagnostics))
 	m.Handle("GET /api/v1/search", s.protect(s.searchTransactions))
 	m.Handle("GET /api/v1/saved-searches", s.protect(s.listSaved))
 	m.Handle("POST /api/v1/saved-searches", s.protect(s.idempotent(s.createSaved)))

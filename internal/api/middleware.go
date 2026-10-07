@@ -64,7 +64,8 @@ func (s *server) middleware(next http.Handler) http.Handler {
 			h.Set("Cache-Control", "no-store")
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if r.Header.Get("Origin") != s.Cfg.Origin {
+			// a browser session needs a matching origin (CSRF); a bearer token is not ambient, so it does not
+			if !isBearer(r) && r.Header.Get("Origin") != s.Cfg.Origin {
 				httpx.Fail(sw, http.StatusForbidden, "bad_origin", "Request origin is not allowed.")
 				return
 			}

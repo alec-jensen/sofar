@@ -12,6 +12,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/playjob"
 	"github.com/alec-jensen/sofar/internal/receipts"
 	"github.com/alec-jensen/sofar/internal/subs"
+	"github.com/alec-jensen/sofar/internal/webhooks"
 	"net/http"
 	"os"
 	"os/signal"
@@ -168,6 +169,12 @@ func serve(args []string) error {
 		return err
 	}
 	push := &notify.Sender{DB: db, Client: netguard.NewOutboundClient(), Public: cfg.VAPIDPublic, Private: cfg.VAPIDPrivate, Subject: orDefault(cfg.VAPIDSubject, "mailto:admin@example.com"), Log: log}
+	m.Registry.MustRegister(&metrics.DBCollector{DB: db})
+	newDevice := func(ctx context.Context, meta auth.Meta) {
+		if push != nil && push.Configured() {
+			push.Send(ctx, notify.Payload{Title: "a new device signed in", Body: "if that was not you, open settings and lock every session.", URL: "/#/settings", Tag: "sofar-login"}, 86400)
+		}
+	}
 	deps := api.WithDomain(api.Deps{
 		Cfg:     cfg,
 		DB:      db,
@@ -190,9 +197,11 @@ func serve(args []string) error {
 			return nil
 		},
 	})
+	deps.Auth.OnNewDevice = newDevice
 	if *runWorker {
 		q := jobs.NewQueue(db, log)
 		q.OnResult = m.JobDone
+		q.OnDuration = m.JobTook
 		q.Register(rollover.Kind, rollover.Handler(deps.Recompute, func(ctx context.Context, title, body string) error {
 			if !push.Configured() {
 				return nil
@@ -227,6 +236,7 @@ func serve(args []string) error {
 		deps.FX.Source = fx.NewFrankfurter()
 		q.Register(fx.Kind, fx.Handler(deps.FX))
 		q.Register(alerts.Kind, alerts.Handler(deps.Alerts))
+		q.Register(webhooks.Kind, webhooks.Handler(deps.Webhooks))
 		q.Register(playjob.Kind, playjob.Handler(&playjob.Notifier{DB: db, Play: deps.Play, Alerts: deps.Alerts, Now: deps.Recompute.Now, Home: cfg.HomeTZ,
 			Push: func(ctx context.Context, p notify.Payload) error {
 				if !push.Configured() {
@@ -244,6 +254,7 @@ func serve(args []string) error {
 		sched.Add(matching.NightlyPeriodic())
 		sched.Add(reminders.Periodic())
 		sched.Add(alerts.Periodic())
+		sched.Add(webhooks.Periodic())
 		sched.Add(fx.Periodic())
 		sched.Add(playjob.Periodic())
 		sched.Add(subs.Periodic())

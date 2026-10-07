@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/alec-jensen/sofar/internal/accounts"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/assistant"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
 	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
@@ -20,6 +21,8 @@ import (
 	"github.com/alec-jensen/sofar/internal/manual"
 	"github.com/alec-jensen/sofar/internal/matching"
 	"github.com/alec-jensen/sofar/internal/networth"
+	"github.com/alec-jensen/sofar/internal/oidcauth"
+	"github.com/alec-jensen/sofar/internal/passkeys"
 	"github.com/alec-jensen/sofar/internal/pending"
 	"github.com/alec-jensen/sofar/internal/play"
 	"github.com/alec-jensen/sofar/internal/play/pgrepo"
@@ -38,8 +41,10 @@ import (
 	"github.com/alec-jensen/sofar/internal/subs"
 	"github.com/alec-jensen/sofar/internal/syncer"
 	"github.com/alec-jensen/sofar/internal/tax"
+	"github.com/alec-jensen/sofar/internal/tokens"
 	"github.com/alec-jensen/sofar/internal/transfers"
 	"github.com/alec-jensen/sofar/internal/trips"
+	"github.com/alec-jensen/sofar/internal/webhooks"
 )
 
 // WithDomain builds the domain services over d.DB and one shared event
@@ -98,6 +103,17 @@ func WithDomain(d Deps) Deps {
 	d.SoftTargets.Now = d.Recompute.Now
 	d.Pending = pending.New(d.DB, d.Recompute.Home)
 	d.Pending.Now = d.Recompute.Now
+	d.Tokens = tokens.New(d.DB)
+	d.Tokens.Now = d.Recompute.Now
+	d.Webhooks = webhooks.New(d.DB, d.Box)
+	d.Webhooks.Now = d.Recompute.Now
+	d.Assistant = assistant.New(d.DB, d.Box)
+	d.Assistant.Now = d.Recompute.Now
+	if pk, err := passkeys.New(d.DB, d.Cfg.Origin); err == nil {
+		pk.Now = d.Recompute.Now
+		d.Passkeys = pk
+	}
+	d.OIDC = oidcauth.New(d.DB, d.Box, d.Cfg.Origin)
 	d.Alerts = alerts.New(d.DB, d.Box, d.Recompute.Home)
 	d.Alerts.Now = d.Recompute.Now
 	d.Alerts.Load = (&alerts.Loader{DB: d.DB, Rec: d.Recompute, Cash: d.Cash, Recurring: d.Recurring, Receiv: d.Receivables, Reimburse: d.Reimburse,

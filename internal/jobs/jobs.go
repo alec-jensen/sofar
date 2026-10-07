@@ -51,6 +51,8 @@ type Queue struct {
 	Lock time.Duration // how long a picked job is held before another worker may retry it
 	// OnResult, if set, is told how each attempt ended (for metrics).
 	OnResult func(kind string, ok bool)
+	// OnDuration, if set, is told how long each attempt took.
+	OnDuration func(kind string, d time.Duration)
 
 	mu       sync.Mutex
 	handlers map[string]Handler
@@ -117,6 +119,7 @@ func (q *Queue) RunOne(ctx context.Context) (bool, error) {
 	j.Attempts++
 
 	h := q.handler(j.Kind)
+	started := time.Now()
 	var runErr error
 	if h == nil {
 		runErr = fmt.Errorf("no handler for %q", j.Kind)
@@ -125,6 +128,9 @@ func (q *Queue) RunOne(ctx context.Context) (bool, error) {
 	}
 	if q.OnResult != nil {
 		q.OnResult(j.Kind, runErr == nil)
+	}
+	if q.OnDuration != nil {
+		q.OnDuration(j.Kind, time.Since(started))
 	}
 	if runErr == nil {
 		_, err = q.DB.ExecContext(ctx, `UPDATE jobs SET done_at=$2, locked_until=NULL, last_error=NULL WHERE id=$1`, j.ID, q.Now())

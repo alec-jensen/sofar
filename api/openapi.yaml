@@ -22,6 +22,8 @@ tags:
   - name: money
   - name: alerts
   - name: search
+  - name: assistant
+  - name: security
   - name: pending
   - name: targets
   - name: tax
@@ -2768,6 +2770,450 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/security/step-up:
+    post:
+      tags: [security]
+      summary: "confirm the password again for dangerous actions"
+      operationId: stepUp
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/security/panic-lock:
+    post:
+      tags: [security]
+      summary: "sign out every session and revoke every token"
+      operationId: panicLock
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/security/login-history:
+    get:
+      tags: [security]
+      summary: "sign-ins and failures"
+      operationId: loginHistory
+      security: [{ session: [] }]
+      parameters: [{ name: limit, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/audit:
+    get:
+      tags: [security]
+      summary: "the append-only audit log"
+      operationId: auditLog
+      security: [{ session: [] }]
+      parameters: [{ name: limit, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/sessions:
+    get:
+      tags: [security]
+      summary: "signed-in sessions"
+      operationId: listSessions
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/sessions/{id}:
+    delete:
+      tags: [security]
+      summary: "sign one session out"
+      operationId: revokeSession
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tokens:
+    get:
+      tags: [security]
+      summary: "API tokens (never the secret)"
+      operationId: listTokens
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [security]
+      summary: "create a token; needs a fresh step-up, shows the secret once"
+      operationId: createToken
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/tokens/{id}:
+    delete:
+      tags: [security]
+      summary: "revoke a token"
+      operationId: revokeToken
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/webhooks:
+    get:
+      tags: [security]
+      summary: "webhooks and the events they can subscribe to"
+      operationId: listWebhooks
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [security]
+      summary: "add a webhook; needs a fresh step-up; shows the signing secret once"
+      operationId: createWebhook
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/webhooks/{id}:
+    patch:
+      tags: [security]
+      summary: "pause or resume a webhook"
+      operationId: enableWebhook
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [security]
+      summary: "remove a webhook"
+      operationId: deleteWebhook
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/webhooks/{id}/test:
+    post:
+      tags: [security]
+      summary: "send a ping"
+      operationId: testWebhook
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/webhooks/{id}/deliveries:
+    get:
+      tags: [security]
+      summary: "the delivery log"
+      operationId: webhookDeliveries
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: limit, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/webhooks/deliveries/{delivery}/replay:
+    post:
+      tags: [security]
+      summary: "send a delivery again"
+      operationId: replayWebhook
+      security: [{ session: [] }]
+      parameters: [{ name: delivery, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/mcp:
+    post:
+      tags: [assistant]
+      summary: "Model Context Protocol (JSON-RPC 2.0): read-only tools, token only"
+      operationId: mcp
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        "202": { description: accepted (a notification) }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant-settings:
+    get:
+      tags: [assistant]
+      summary: "the assistant settings (never the key) and its tools"
+      operationId: getAssistant
+      security: [{ session: [] }, { bearer: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [assistant]
+      summary: "set the assistant; needs a fresh step-up"
+      operationId: putAssistant
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant-settings/audit:
+    get:
+      tags: [assistant]
+      summary: "every prompt and tool call"
+      operationId: assistantAudit
+      security: [{ session: [] }, { bearer: [] }]
+      parameters: [{ name: limit, in: query, schema: { type: integer } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant/ask:
+    post:
+      tags: [assistant]
+      summary: "ask a question; answered from read-only tools with citations"
+      operationId: assistantAsk
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant/search:
+    post:
+      tags: [assistant]
+      summary: "a sentence turned into a search, run locally"
+      operationId: assistantSearch
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant/rule-draft:
+    post:
+      tags: [assistant]
+      summary: "a rule draft with a preview; never saved"
+      operationId: assistantRuleDraft
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant/narrative/{ym}:
+    get:
+      tags: [assistant]
+      summary: "a short narrative of a month from aggregates"
+      operationId: assistantNarrative
+      security: [{ session: [] }, { bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assistant/suggest-merchant:
+    post:
+      tags: [assistant]
+      summary: "the optional external suggester: only the merchant string is sent"
+      operationId: suggestMerchant
+      security: [{ session: [] }, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/passkeys/register/begin:
+    post:
+      tags: [security]
+      summary: "start adding a passkey; needs a fresh step-up"
+      operationId: passkeyRegisterBegin
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/passkeys/register/finish:
+    post:
+      tags: [security]
+      summary: "finish adding a passkey"
+      operationId: passkeyRegisterFinish
+      security: [{ session: [] }]
+      parameters: [{ name: key, in: query, schema: { type: string } }, { name: label, in: query, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/passkeys:
+    get:
+      tags: [security]
+      summary: "registered passkeys"
+      operationId: listPasskeys
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/passkeys/{id}:
+    delete:
+      tags: [security]
+      summary: "remove a passkey"
+      operationId: deletePasskey
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/auth/passkey/begin:
+    post:
+      tags: [security]
+      summary: "start signing in with a passkey"
+      operationId: passkeyLoginBegin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/auth/passkey/finish:
+    post:
+      tags: [security]
+      summary: "finish signing in with a passkey"
+      operationId: passkeyLoginFinish
+      parameters: [{ name: key, in: query, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/oidc:
+    get:
+      tags: [security]
+      summary: "single sign-on settings"
+      operationId: getOIDC
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [security]
+      summary: "set single sign-on; needs a fresh step-up"
+      operationId: putOIDC
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/oidc/link:
+    post:
+      tags: [security]
+      summary: "start linking your identity"
+      operationId: oidcLinkStart
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [security]
+      summary: "unlink it"
+      operationId: oidcUnlink
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/auth/oidc/start:
+    get:
+      tags: [security]
+      summary: "start signing in through the identity provider"
+      operationId: oidcStart
+      responses:
+        "302":
+          description: redirect
+          headers:
+            Location: { schema: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/auth/oidc/callback:
+    get:
+      tags: [security]
+      summary: "where the identity provider sends the browser back"
+      operationId: oidcCallback
+      parameters: [{ name: state, in: query, schema: { type: string } }, { name: code, in: query, schema: { type: string } }]
+      responses:
+        "302":
+          description: redirect
+          headers:
+            Location: { schema: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/diagnostics:
+    get:
+      tags: [security]
+      summary: "a redacted diagnostics bundle: versions, counts and job health, no amounts, descriptions or credentials"
+      operationId: diagnostics
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/search:
     get:
       tags: [search]
@@ -3762,6 +4208,10 @@ components:
       type: apiKey
       in: cookie
       name: sofar_session
+    bearer:
+      type: http
+      scheme: bearer
+      description: a scoped API token (read or write, per resource); cannot reach sign-in, tokens, sessions, security, export, backup or wipe
   parameters:
     Month:
       name: ym

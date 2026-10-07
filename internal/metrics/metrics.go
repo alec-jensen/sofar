@@ -5,6 +5,7 @@ package metrics
 import (
 	"net/http"
 	"runtime/debug"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -14,6 +15,7 @@ import (
 type Metrics struct {
 	Registry *prometheus.Registry
 	Jobs     *prometheus.CounterVec
+	Duration *prometheus.HistogramVec
 }
 
 // New builds a registry with build info and job counters.
@@ -29,7 +31,8 @@ func New(version string) *Metrics {
 	}
 	info := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "sofar_build_info", Help: "Build information."}, []string{"version", "go_version"})
 	info.WithLabelValues(version, goVersion).Set(1)
-	reg.MustRegister(info, m.Jobs)
+	m.Duration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "sofar_job_duration_seconds", Help: "How long job attempts take, by kind.", Buckets: []float64{.01, .05, .25, 1, 5, 30, 120}}, []string{"kind"})
+	reg.MustRegister(info, m.Jobs, m.Duration)
 	return m
 }
 
@@ -40,6 +43,11 @@ func (m *Metrics) JobDone(kind string, ok bool) {
 		result = "error"
 	}
 	m.Jobs.WithLabelValues(kind, result).Inc()
+}
+
+// JobTook records how long a job attempt ran.
+func (m *Metrics) JobTook(kind string, d time.Duration) {
+	m.Duration.WithLabelValues(kind).Observe(d.Seconds())
 }
 
 // Handler serves the registry in Prometheus text format.

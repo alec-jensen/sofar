@@ -67,6 +67,8 @@ type Service struct {
 	PasswordCost int
 	// CodeCost is the bcrypt cost for recovery codes.
 	CodeCost int
+	// OnNewDevice is told when a sign-in comes from a device not seen before (the owner can be alerted).
+	OnNewDevice func(ctx context.Context, m Meta)
 }
 
 // New builds a Service with production costs.
@@ -158,6 +160,7 @@ func (s *Service) Setup(ctx context.Context, username, password, setupKey string
 	if _, err = s.DB.ExecContext(ctx, `INSERT INTO users (id, username, password_hash) VALUES (1,$1,$2)`, username, h); err != nil {
 		return "", ErrAlreadySetUp
 	}
+	s.RecordLogin(ctx, "login", m)
 	return s.newSession(ctx, m)
 }
 
@@ -175,13 +178,16 @@ func (s *Service) Login(ctx context.Context, username, password, code string, m 
 		return "", ErrBadCredentials
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		s.RecordLogin(ctx, "failed", m)
 		return "", ErrBadCredentials
 	}
 	if secret.Valid && secret.String != "" {
 		if err = s.secondFactor(ctx, secret.String, last, code); err != nil {
+			s.RecordLogin(ctx, "failed", m)
 			return "", err
 		}
 	}
+	s.RecordLogin(ctx, "login", m)
 	return s.newSession(ctx, m)
 }
 
