@@ -183,6 +183,16 @@ func (s *server) routes() {
 
 	m.Handle("GET /api/v1/settings/notifications", s.protect(s.getNotifPrefs))
 	m.Handle("PUT /api/v1/settings/notifications", s.protect(s.idempotent(s.putNotifPrefs)))
+	m.Handle("GET /api/v1/rules", s.protect(s.listRules))
+	m.Handle("POST /api/v1/rules", s.protect(s.idempotent(s.createRule)))
+	m.Handle("POST /api/v1/rules/preview", s.protect(s.previewRule))
+	m.Handle("POST /api/v1/rules/apply-to-past", s.protect(s.idempotent(s.applyRuleToPast)))
+	m.Handle("GET /api/v1/rules/health", s.protect(s.rulesHealth))
+	m.Handle("PATCH /api/v1/rules/{id}", s.protect(s.idempotent(s.patchRule)))
+	m.Handle("POST /api/v1/rules/{id}/enabled", s.protect(s.idempotent(s.setRuleEnabled)))
+	m.Handle("DELETE /api/v1/rules/{id}", s.protect(s.idempotent(s.archiveRule)))
+	m.Handle("GET /api/v1/debug/rules/{txn}", s.protect(s.explainTransaction))
+	m.Handle("GET /api/v1/categorization/accuracy", s.protect(s.categorizationAccuracy))
 	m.Handle("GET /api/v1/sync/changes", s.protect(s.syncChanges))
 	m.Handle("GET /api/v1/stream", s.protect(s.stream))
 

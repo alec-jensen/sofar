@@ -1347,6 +1347,164 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/NotificationPrefs" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules:
+    get:
+      tags: [categorization]
+      summary: the rules, user rules first
+      operationId: listRules
+      security: [{ session: [] }]
+      parameters: [{ name: layer, in: query, required: false, schema: { type: string } }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [categorization]
+      summary: add a rule
+      operationId: createRule
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules/preview:
+    post:
+      tags: [categorization]
+      summary: how many existing transactions a rule would match and change; writes nothing
+      operationId: previewRule
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules/apply-to-past:
+    post:
+      tags: [categorization]
+      summary: set the category on every match, as one undoable event
+      operationId: applyRuleToPast
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules/health:
+    get:
+      tags: [categorization]
+      summary: rule precision and issues
+      operationId: rulesHealth
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules/{id}:
+    patch:
+      tags: [categorization]
+      summary: edit a rule
+      operationId: patchRule
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [categorization]
+      summary: archive a rule
+      operationId: archiveRule
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/rules/{id}/enabled:
+    post:
+      tags: [categorization]
+      summary: turn a rule on or off
+      operationId: setRuleEnabled
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/debug/rules/{txn}:
+    get:
+      tags: [categorization]
+      summary: the rules debugger for one transaction
+      operationId: explainTransaction
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Txn" }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/categorization/accuracy:
+    get:
+      tags: [categorization]
+      summary: first-pass accuracy and trend
+      operationId: categorizationAccuracy
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/imports:
     post:
       tags: [imports]
@@ -2223,6 +2381,9 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Obj:
+      type: object
+      additionalProperties: true
     NotificationPrefs:
       type: object
       additionalProperties: false
