@@ -32,6 +32,9 @@ type Row struct {
 	Description string      `json:"description"`
 	Payee       string      `json:"payee,omitempty"`
 	Memo        string      `json:"memo,omitempty"`
+	// Category is the label the file (an export from another budgeting app) gave the row. It is never applied on its own:
+	// the owner maps it to one of their categories, and it then becomes a pre-selected suggestion for review.
+	Category string `json:"category,omitempty"`
 }
 
 // Skipped is a row that could not be used, with the reason.

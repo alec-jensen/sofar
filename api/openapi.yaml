@@ -2705,6 +2705,110 @@ paths:
             text/csv:
               schema: { type: string }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/export/transactions:
+    get:
+      tags: [export]
+      summary: "export transactions as csv, json or ofx"
+      operationId: exportTransactions
+      security: [{ session: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [csv, json, ofx] } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: account_id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: the file
+          content:
+            text/csv:
+              schema: { type: string }
+            application/json:
+              schema: { $ref: "#/components/schemas/Obj" }
+            application/x-ofx:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/backup/download:
+    post:
+      tags: [export]
+      summary: "download a full encrypted backup (needs a recent password confirmation)"
+      operationId: backupDownload
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200":
+          description: the encrypted archive
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/backup/restore:
+    post:
+      tags: [export]
+      summary: "restore a backup into an empty instance (needs a recent password confirmation)"
+      operationId: backupRestore
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/backup/schedule:
+    get:
+      tags: [export]
+      summary: "the scheduled backup, without its secrets"
+      operationId: getBackupSchedule
+      security: [{ session: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [export]
+      summary: "set the scheduled backup (needs a recent password confirmation)"
+      operationId: putBackupSchedule
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/backup/run:
+    post:
+      tags: [export]
+      summary: "run the scheduled backup now"
+      operationId: runBackup
+      security: [{ session: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/wipe:
+    post:
+      tags: [export]
+      summary: "wipe everything the owner entered (needs a recent password confirmation and the typed phrase)"
+      operationId: wipeAll
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/soft-targets:
     get:
       tags: [targets]
@@ -3484,7 +3588,18 @@ paths:
       operationId: applyImport
       security: [{ session: [] }]
       parameters: [{ $ref: "#/components/parameters/IntId" }]
-      requestBody: { $ref: "#/components/requestBodies/Empty" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                category_map:
+                  type: object
+                  description: "each label from the file mapped to one of the owner's category ids, or empty to leave those rows to the normal suggestion"
+                  additionalProperties: { type: string }
       responses:
         "200":
           description: ok
@@ -4618,6 +4733,7 @@ components:
         payee: { type: string }
         memo: { type: string }
         id: { type: string }
+        category: { type: string }
         invert: { type: boolean }
     ImportSummary:
       type: object
@@ -4663,6 +4779,17 @@ components:
             properties:
               line: { type: integer }
               reason: { type: string }
+        categories:
+          type: array
+          description: the labels in the file, for the mapping wizard
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, count, suggested]
+            properties:
+              label: { type: string }
+              count: { type: integer }
+              suggested: { type: string }
     Home:
       type: object
       additionalProperties: false

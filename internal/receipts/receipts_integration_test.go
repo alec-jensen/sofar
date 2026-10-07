@@ -3,6 +3,7 @@
 package receipts_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alec-jensen/sofar/internal/categorize"
+	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/receipts"
@@ -261,5 +263,41 @@ func TestS19_6_OptionalOCRSidecar(t *testing.T) {
 	r2, _ := e.svc.Upload(ctx, "tj2.jpg", jpeg("tj2"))
 	if r2.OCRError == "" || r2.Source != "manual" || strings.Contains(r2.OCRError, srv.URL) {
 		t.Fatalf("a failing reader leaves the receipt for typing in, and does not echo the address: %+v", r2)
+	}
+}
+
+func TestS19_19_ReceiptFilesSealedAtRestWhenAskedAndPlainOnesStillRead(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	box, _ := crypt.New(make([]byte, 32))
+	plain, err := e.svc.Upload(ctx, "plain.jpg", jpeg("plain-file"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Box, e.svc.EncryptFiles = box, true
+	sealed, err := e.svc.Upload(ctx, "sealed.jpg", jpeg("secret-receipt-bytes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored []byte
+	e.db.QueryRow(`SELECT data FROM receipt_files WHERE receipt_id=$1`, sealed.ID).Scan(&stored)
+	if bytes.Contains(stored, []byte("secret-receipt-bytes")) || !crypt.IsSealedFile(stored) {
+		t.Fatal("the stored file is sealed")
+	}
+	if _, got, err := e.svc.File(ctx, sealed.ID); err != nil || !bytes.Equal(got, jpeg("secret-receipt-bytes")) {
+		t.Fatalf("%v", err)
+	}
+	if _, got, err := e.svc.File(ctx, plain.ID); err != nil || !bytes.Equal(got, jpeg("plain-file")) {
+		t.Fatalf("a file stored before the option was on still reads: %v", err)
+	}
+	// without the key a sealed file is an error, never garbage
+	e.svc.Box = nil
+	if _, _, err := e.svc.File(ctx, sealed.ID); err == nil {
+		t.Fatal("no key, no file")
+	}
+	other, _ := crypt.New(bytes.Repeat([]byte{1}, 32))
+	e.svc.Box = other
+	if _, _, err := e.svc.File(ctx, sealed.ID); err == nil {
+		t.Fatal("the wrong key does not open it")
 	}
 }

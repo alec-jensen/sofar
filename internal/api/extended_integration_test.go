@@ -101,6 +101,8 @@ func TestS19_ExtendedSystemsOverHTTP(t *testing.T) {
 		t.Fatal(l)
 	}
 	c.must("DELETE", "/api/v1/tax/mileage/"+str(m["id"]), "", 200)
+	c.must("GET", "/api/v1/tax/export/2026", "", 403)
+	c.stepUp()
 	c.must("GET", "/api/v1/tax/export/2026", "", 200)
 	c.must("GET", "/api/v1/tax/export/1900", "", 400)
 

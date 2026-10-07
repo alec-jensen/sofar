@@ -30,6 +30,14 @@ type importDTO struct {
 	Summary  importer.Summary   `json:"summary"`
 	Rows     []plannedDTO       `json:"rows"`
 	Skipped  []importer.Skipped `json:"skipped"`
+	// Categories are the labels the file carries, with the owner's category of the same name when there is one.
+	Categories []categoryLine `json:"categories,omitempty"`
+}
+
+type categoryLine struct {
+	Label     string `json:"label"`
+	Count     int    `json:"count"`
+	Suggested string `json:"suggested"`
 }
 
 const previewRows = 200
@@ -104,7 +112,7 @@ func (s *server) createImport(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	httpx.RespondStatus(w, http.StatusCreated, toImportDTO(b))
+	httpx.RespondStatus(w, http.StatusCreated, s.withCategories(r, toImportDTO(b), b))
 }
 
 func clipName(s string) string {
@@ -135,6 +143,26 @@ func (s *server) importFail(w http.ResponseWriter, err error) {
 	}
 }
 
+// withCategories fills the mapping wizard: each label in the file next to the category of the same name, if any.
+func (s *server) withCategories(r *http.Request, d importDTO, b importer.Batch) importDTO {
+	if len(b.Categories) == 0 {
+		return d
+	}
+	byName := map[string]string{}
+	if rows, err := s.DB.QueryContext(r.Context(), `SELECT lower(name), id FROM categories WHERE deleted_at IS NULL`); err == nil {
+		for rows.Next() {
+			var n, id string
+			rows.Scan(&n, &id)
+			byName[n] = id
+		}
+		rows.Close()
+	}
+	for _, c := range b.Categories {
+		d.Categories = append(d.Categories, categoryLine{c.Label, c.Count, byName[strings.ToLower(strings.TrimSpace(c.Label))]})
+	}
+	return d
+}
+
 func (s *server) getImport(w http.ResponseWriter, r *http.Request) {
 	id, ok := batchID(w, r)
 	if !ok {
@@ -145,7 +173,7 @@ func (s *server) getImport(w http.ResponseWriter, r *http.Request) {
 		s.importFail(w, err)
 		return
 	}
-	httpx.Respond(w, toImportDTO(b))
+	httpx.Respond(w, s.withCategories(r, toImportDTO(b), b))
 }
 
 func (s *server) applyImport(w http.ResponseWriter, r *http.Request) {
@@ -153,12 +181,18 @@ func (s *server) applyImport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var empty struct{}
-	if httpx.Decode(r, &empty) != nil {
+	var in struct {
+		CategoryMap map[string]string `json:"category_map"`
+	}
+	if httpx.Decode(r, &in) != nil {
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Invalid request.")
 		return
 	}
-	e, sum, err := s.Importer.Apply(r.Context(), id, events.ActorUser)
+	e, sum, err := s.Importer.ApplyMapped(r.Context(), id, events.ActorUser, in.CategoryMap)
+	if errors.Is(err, importer.ErrBadMapping) {
+		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "One of the categories in the map does not exist.")
+		return
+	}
 	if err != nil {
 		s.importFail(w, err)
 		return

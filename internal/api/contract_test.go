@@ -14,6 +14,11 @@ import (
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 )
 
+func init() {
+	// an OFX file is text the contract only needs to see arrive
+	openapi3filter.RegisterBodyDecoder("application/x-ofx", openapi3filter.FileBodyDecoder)
+}
+
 var (
 	specOnce   sync.Once
 	specRouter routers.Router

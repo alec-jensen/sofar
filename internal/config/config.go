@@ -33,6 +33,8 @@ type Config struct {
 	BridgeHosts    []string
 	StaticDir      string
 	LogLevel       string
+	// EncryptFiles seals new receipt files with SOFAR_ENCRYPTION_KEY before they are stored (SOFAR_ENCRYPT_FILES=true).
+	EncryptFiles bool
 
 	secrets map[string]bool // which secrets were set, for Redacted
 }
@@ -134,6 +136,7 @@ func Load(env func(string) string, readFile func(string) ([]byte, error)) (Confi
 	}
 	c.StaticDir = orDefault(env("SOFAR_STATIC_DIR"), "dist")
 	c.LogLevel = orDefault(env("SOFAR_LOG_LEVEL"), "info")
+	c.EncryptFiles = env("SOFAR_ENCRYPT_FILES") == "true"
 	return c, nil
 }
 

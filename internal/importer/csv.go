@@ -26,7 +26,8 @@ type Mapping struct {
 	Payee       string `json:"payee,omitempty"`
 	Memo        string `json:"memo,omitempty"`
 	ID          string `json:"id,omitempty"`
-	Invert      bool   `json:"invert,omitempty"` // credit card exports often show spending as positive
+	Category    string `json:"category,omitempty"` // the other app's category label, mapped by the owner at apply
+	Invert      bool   `json:"invert,omitempty"`   // credit card exports often show spending as positive
 }
 
 var dateLayouts = []string{"2006-01-02", "01/02/2006", "1/2/2006", "01/02/06", "1/2/06", "2006/01/02", "Jan 2, 2006", "January 2, 2006", "02-Jan-2006", "2-Jan-2006", "01-02-2006", "20060102"}
@@ -116,7 +117,7 @@ func ParseCSV(r io.Reader, m Mapping) (Parsed, error) {
 		return -1, fmt.Errorf("%w: no column named %q", ErrFormat, name)
 	}
 	idx := map[string]int{}
-	for key, name := range map[string]string{"date": m.Date, "amount": m.Amount, "debit": m.Debit, "credit": m.Credit, "desc": m.Description, "payee": m.Payee, "memo": m.Memo, "id": m.ID} {
+	for key, name := range map[string]string{"date": m.Date, "amount": m.Amount, "debit": m.Debit, "credit": m.Credit, "desc": m.Description, "payee": m.Payee, "memo": m.Memo, "id": m.ID, "category": m.Category} {
 		i, err := col(name)
 		if err != nil {
 			return Parsed{}, err
@@ -172,11 +173,11 @@ func ParseCSV(r io.Reader, m Mapping) (Parsed, error) {
 		if m.Invert {
 			amount = -amount
 		}
-		desc := clip(get(rec, "desc"))
+		desc := clip(unsheet(get(rec, "desc")))
 		if desc == "" {
 			desc = clip(get(rec, "payee"))
 		}
-		out.Rows = append(out.Rows, Row{ProviderID: clip(get(rec, "id")), Date: date, Amount: amount, Description: desc, Payee: clip(get(rec, "payee")), Memo: clip(get(rec, "memo"))})
+		out.Rows = append(out.Rows, Row{ProviderID: clip(get(rec, "id")), Date: date, Amount: amount, Description: desc, Payee: clip(get(rec, "payee")), Memo: clip(get(rec, "memo")), Category: clip(unsheet(get(rec, "category")))})
 	}
 	return out, nil
 }
@@ -202,5 +203,15 @@ func GuessMapping(header []string) Mapping {
 		m.Debit, m.Credit = find("debit", "withdrawal"), find("credit", "deposit")
 	}
 	m.ID = find("transaction id", "reference", "fitid")
+	m.Category = find("category")
 	return m
+}
+
+// unsheet undoes the apostrophe sofar's own CSV export puts in front of a cell that would otherwise read as a
+// formula, so a file exported by sofar imports back as it was.
+func unsheet(s string) string {
+	if len(s) > 1 && s[0] == '\'' && strings.ContainsRune("=+-@", rune(s[1])) {
+		return s[1:]
+	}
+	return s
 }

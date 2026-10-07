@@ -78,6 +78,9 @@ func (s *server) middleware(next http.Handler) http.Handler {
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/imports" {
 			limit = maxImportBody // file uploads
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/backup/restore" {
+			limit = maxRestoreBody
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/receipts" {
 			limit = maxReceiptBody
 		}

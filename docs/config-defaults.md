@@ -96,3 +96,12 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | tax set-aside | 0% (off) | S19.22 | percent of last month's self-employment income |
 | soft target alert | 90% (1 to 200) | S19.23 | informational |
 | trip auto-tag margin | the trip's dates, plus destination matches within 7 days | S19.21 | previewed, applied as one undoable bulk tag |
+| api token rate limit | 120 requests a minute per token (changeable per token) | S19.18 | 429 with a retry-after |
+| step-up window | 5 minutes after confirming the password | S19.19 | export, backup, restore, wipe, token, passkey and SSO changes |
+| webhook retries | 1m, 5m, 30m, 2h, 12h, then failed (6 attempts), replayable by hand | S19.18 | |
+| assistant | off; aggregates only; no external calls | S19.17 | the owner supplies the model endpoint and widens the scope |
+| scheduled backup | off; daily at 03:30 home time; keep 7 | S17 | a weekly plan runs Sundays; the passphrase and storage secrets are sealed |
+| backup passphrase | at least 8 characters | S17 | argon2id (3 passes, 64 MiB) then AES-256-GCM |
+| receipt file encryption | off (SOFAR_ENCRYPT_FILES=true to turn on) | S19.19 | new files only; plain files still read; needs SOFAR_ENCRYPTION_KEY kept safe |
+| wipe confirmation | the typed phrase "wipe everything" plus a fresh password confirmation | S17 | the only action that asks before deleting |
+| imported category suggestion | confidence 0.85, source "import" | S19.5 | a suggestion only; the row still waits for review |

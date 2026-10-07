@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"github.com/alec-jensen/sofar/internal/alerts"
 	"github.com/alec-jensen/sofar/internal/assistant"
+	"github.com/alec-jensen/sofar/internal/backup"
 	"github.com/alec-jensen/sofar/internal/fx"
 	"github.com/alec-jensen/sofar/internal/networth"
 	"github.com/alec-jensen/sofar/internal/oidcauth"
@@ -100,6 +101,7 @@ type Deps struct {
 	Pending        *pending.Service
 	Tokens         *tokens.Service
 	Webhooks       *webhooks.Service
+	Backup         *backup.Service
 	Assistant      *assistant.Service
 	Passkeys       *passkeys.Service
 	OIDC           *oidcauth.Service
@@ -346,6 +348,13 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/webhooks/{id}/test", s.protect(s.testWebhook))
 	m.Handle("GET /api/v1/webhooks/{id}/deliveries", s.protect(s.webhookDeliveries))
 	m.Handle("POST /api/v1/webhooks/deliveries/{delivery}/replay", s.protect(s.idempotent(s.replayWebhook)))
+	m.Handle("GET /api/v1/export/transactions", s.protect(s.exportTransactions))
+	m.Handle("POST /api/v1/backup/download", s.protect(s.backupDownload))
+	m.Handle("POST /api/v1/backup/restore", s.protect(s.backupRestore))
+	m.Handle("GET /api/v1/backup/schedule", s.protect(s.getBackupSchedule))
+	m.Handle("PUT /api/v1/backup/schedule", s.protect(s.putBackupSchedule))
+	m.Handle("POST /api/v1/backup/run", s.protect(s.runBackup))
+	m.Handle("POST /api/v1/wipe", s.protect(s.wipeAll))
 	m.Handle("POST /api/v1/mcp", s.protect(s.mcp))
 	m.Handle("GET /api/v1/assistant-settings", s.protect(s.getAssistant))
 	m.Handle("PUT /api/v1/assistant-settings", s.protect(s.putAssistant))

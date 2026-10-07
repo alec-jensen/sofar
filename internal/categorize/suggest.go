@@ -23,6 +23,7 @@ const (
 	SourceModel       = "model"
 	SourceMemory      = "memory"
 	SourcePrior       = "prior"
+	SourceImport      = "import" // the owner's own label from another app, mapped at import; still a suggestion
 	SourceNone        = "none"
 )
 
@@ -57,23 +58,27 @@ const (
 // minModelExamples is how many labels the model needs before it is trusted.
 const minModelExamples = 12
 
+// importConfidence is how sure a label from the owner's old app is: more than a guess, less than a rule they wrote here.
+const importConfidence = 0.85
+
 // state is what arbitration needs, loaded once per batch.
 type state struct {
-	rules   []rules.Rule
-	byID    map[string]rules.Rule
-	prob    map[string]int // rule id -> probation matches left
-	model   *Model
-	cal     Calibrator
-	memory  Memory
-	history map[string][]int64 // merchant key -> confirmed amounts
-	known   map[string]bool    // merchant keys with at least one user label
-	kinds   map[string]string
-	dups    map[string]bool
-	exc     map[[2]string]bool // txn, rule
+	rules    []rules.Rule
+	byID     map[string]rules.Rule
+	prob     map[string]int // rule id -> probation matches left
+	model    *Model
+	cal      Calibrator
+	memory   Memory
+	history  map[string][]int64 // merchant key -> confirmed amounts
+	known    map[string]bool    // merchant keys with at least one user label
+	kinds    map[string]string
+	dups     map[string]bool
+	exc      map[[2]string]bool // txn, rule
+	imported map[string]string  // txn -> category the owner mapped from a migration file
 }
 
 func (s *Service) loadState(ctx context.Context, q events.DBTX, set *txnSet) (*state, error) {
-	st := &state{byID: map[string]rules.Rule{}, prob: map[string]int{}, history: map[string][]int64{}, known: map[string]bool{}, kinds: set.kinds, dups: map[string]bool{}, exc: map[[2]string]bool{}, cal: Identity}
+	st := &state{byID: map[string]rules.Rule{}, prob: map[string]int{}, history: map[string][]int64{}, known: map[string]bool{}, kinds: set.kinds, dups: map[string]bool{}, exc: map[[2]string]bool{}, imported: map[string]string{}, cal: Identity}
 	var err error
 	if st.rules, err = s.Rules.List(ctx, q); err != nil {
 		return nil, err
@@ -100,6 +105,17 @@ func (s *Service) loadState(ctx context.Context, q events.DBTX, set *txnSet) (*s
 		var a, b string
 		rows.Scan(&a, &b)
 		st.exc[[2]string{a, b}] = true
+	}
+	rows.Close()
+
+	rows, err = q.QueryContext(ctx, `SELECT txn_id, category_id FROM import_labels`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var a, b string
+		rows.Scan(&a, &b)
+		st.imported[a] = b
 	}
 	rows.Close()
 
@@ -241,6 +257,9 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 		}
 	}
 	_ = modelClass
+	if c := st.imported[t.ID]; c != "" {
+		add(c, importConfidence, SourceImport)
+	}
 
 	if len(cands) == 0 {
 		// unmatched: Other in the bucket the amount's sign suggests (S1a)
@@ -263,7 +282,9 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 		}
 		pick := cands[best]
 		out.Category, out.Confidence, out.Source = pick.Category, pick.Confidence, pick.Source
-		if pick.Source == SourceModel {
+		if pick.Source == SourceImport {
+			out.Reason = "the category from your old app"
+		} else if pick.Source == SourceModel {
 			out.Reason = "learned from your past reviews"
 		} else if pick.Source == SourceMemory && out.Reason == "" {
 			out.Reason = why

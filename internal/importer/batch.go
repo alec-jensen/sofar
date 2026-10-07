@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 
 	"github.com/alec-jensen/sofar/internal/civil"
@@ -64,6 +65,12 @@ type Planned struct {
 	Reason      string  `json:"reason,omitempty"`
 }
 
+// CategoryCount is one label from the file and how many rows carry it: the lines of the mapping wizard.
+type CategoryCount struct {
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
 // Summary counts a plan.
 type Summary struct {
 	Total      int    `json:"total"`
@@ -86,6 +93,8 @@ type Batch struct {
 	Summary  Summary
 	Plan     []Planned
 	Skipped  []Skipped
+	// Categories are the labels in the file that will be added, most common first. Empty when the file has none.
+	Categories []CategoryCount
 }
 
 type staged struct {
@@ -213,7 +222,7 @@ func (s *Service) DryRun(ctx context.Context, accountID, source, filename string
 	sum := summarize(planned, parsed.Skipped)
 	raw, _ := json.Marshal(staged{Rows: parsed.Rows, Skipped: parsed.Skipped})
 	sumJSON, _ := json.Marshal(sum)
-	b := Batch{Status: "dry_run", Source: source, Filename: filename, Account: accountID, Summary: sum, Plan: planned, Skipped: parsed.Skipped}
+	b := Batch{Status: "dry_run", Source: source, Filename: filename, Account: accountID, Summary: sum, Plan: planned, Skipped: parsed.Skipped, Categories: categoriesOf(planned)}
 	err = s.DB.QueryRowContext(ctx, `INSERT INTO import_batches (source, filename, account_id, status, summary, parsed) VALUES ($1,$2,$3,'dry_run',$4,$5) RETURNING id`,
 		source, filename, accountID, sumJSON, raw).Scan(&b.ID)
 	return b, err
@@ -243,6 +252,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Batch, error) {
 			return b, err
 		}
 		b.Summary = summarize(b.Plan, st.Skipped)
+		b.Categories = categoriesOf(b.Plan)
 	}
 	return b, nil
 }
@@ -251,6 +261,37 @@ func (s *Service) Get(ctx context.Context, id int64) (Batch, error) {
 // the batch is marked applied, and one event records it. Applying twice
 // returns ErrBatchState.
 func (s *Service) Apply(ctx context.Context, batchID int64, actor events.Actor) (events.Event, Summary, error) {
+	return s.ApplyMapped(ctx, batchID, actor, nil)
+}
+
+// ErrBadMapping means the category map names a category that does not exist.
+var ErrBadMapping = errors.New("importer: that category map names a category that does not exist")
+
+// categoriesOf counts the labels on the rows that will be added.
+func categoriesOf(planned []Planned) []CategoryCount {
+	n := map[string]int{}
+	for _, p := range planned {
+		if p.Outcome == OutcomeAdd && p.Row.Category != "" {
+			n[p.Row.Category]++
+		}
+	}
+	out := make([]CategoryCount, 0, len(n))
+	for l, c := range n {
+		out = append(out, CategoryCount{l, c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Label < out[j].Label
+	})
+	return out
+}
+
+// ApplyMapped is Apply with the owner's category map: each label from the file maps to one of their categories, or to
+// "" to leave those rows for the normal suggestion. A mapped row is added with no category of its own and one
+// pre-selected suggestion, so it still waits for review like every other transaction (S0).
+func (s *Service) ApplyMapped(ctx context.Context, batchID int64, actor events.Actor, categoryMap map[string]string) (events.Event, Summary, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return events.Event{}, Summary{}, err
@@ -273,6 +314,15 @@ func (s *Service) Apply(ctx context.Context, batchID int64, actor events.Actor) 
 	if err = json.Unmarshal(parsedJSON, &st); err != nil {
 		return events.Event{}, Summary{}, err
 	}
+	for _, c := range categoryMap {
+		if c == "" {
+			continue
+		}
+		var ok bool
+		if tx.QueryRowContext(ctx, `SELECT true FROM categories WHERE id=$1 AND deleted_at IS NULL`, c).Scan(&ok) != nil {
+			return events.Event{}, Summary{}, ErrBadMapping
+		}
+	}
 	planned, err := s.plan(ctx, tx, acct.String, st.Rows)
 	if err != nil {
 		return events.Event{}, Summary{}, err
@@ -282,11 +332,17 @@ func (s *Service) Apply(ctx context.Context, batchID int64, actor events.Actor) 
 		switch p.Outcome {
 		case OutcomeAdd:
 			payload, _ := json.Marshal(map[string]any{"imported_from": "file", "batch": batchID})
-			if _, err = tx.ExecContext(ctx, `
+			var rawID string
+			if err = tx.QueryRowContext(ctx, `
 				INSERT INTO raw_transactions (account_id, provider_txn_id, posted_on, amount, description, payee, memo, payload, fingerprint, import_batch_id)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-				acct.String, p.ProviderID, p.Row.Date.String(), int64(p.Row.Amount), p.Row.Description, p.Row.Payee, p.Row.Memo, payload, p.Fingerprint, batchID); err != nil {
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+				acct.String, p.ProviderID, p.Row.Date.String(), int64(p.Row.Amount), p.Row.Description, p.Row.Payee, p.Row.Memo, payload, p.Fingerprint, batchID).Scan(&rawID); err != nil {
 				return events.Event{}, Summary{}, err
+			}
+			if cat := categoryMap[p.Row.Category]; cat != "" && p.Row.Category != "" {
+				if _, err = tx.ExecContext(ctx, `INSERT INTO import_labels (txn_id, category_id, source_label, batch_id) VALUES ($1,$2,$3,$4)`, rawID, cat, p.Row.Category, batchID); err != nil {
+					return events.Event{}, Summary{}, err
+				}
 			}
 			added++
 		case OutcomeRevive:

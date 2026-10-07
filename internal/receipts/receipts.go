@@ -19,6 +19,7 @@ import (
 
 	"github.com/alec-jensen/sofar/internal/categorize"
 	"github.com/alec-jensen/sofar/internal/civil"
+	"github.com/alec-jensen/sofar/internal/crypt"
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/ledger"
 	"github.com/alec-jensen/sofar/internal/money"
@@ -74,6 +75,9 @@ type Service struct {
 	Home   *time.Location
 	// Client reads receipts through the OCR sidecar. Tests replace it.
 	Client func(allowPrivate bool) *http.Client
+	// Box and EncryptFiles seal new receipt files at rest (SOFAR_ENCRYPT_FILES). Files stored plain still read.
+	Box          *crypt.Box
+	EncryptFiles bool
 }
 
 // New builds a Service.
@@ -186,7 +190,7 @@ func (s *Service) Upload(ctx context.Context, filename string, data []byte) (Rec
 	if err = tx.QueryRowContext(ctx, `INSERT INTO receipts (filename, mime, size, sha256, uploaded_at) VALUES ($1,$2,$3,$4,$5) RETURNING id`, safeName(filename), mime, len(data), hash, s.Now()).Scan(&id); err != nil {
 		return Receipt{}, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO receipt_files (receipt_id, data) VALUES ($1,$2)`, id, data); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO receipt_files (receipt_id, data) VALUES ($1,$2)`, id, s.atRest(data)); err != nil {
 		return Receipt{}, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -245,7 +249,23 @@ func (s *Service) File(ctx context.Context, id string) (Receipt, []byte, error) 
 	if err = s.DB.QueryRowContext(ctx, `SELECT data FROM receipt_files WHERE receipt_id=$1`, id).Scan(&data); err != nil {
 		return r, nil, ErrNotFound
 	}
+	if crypt.IsSealedFile(data) {
+		if s.Box == nil {
+			return r, nil, errors.New("receipts: this file is sealed and there is no key to open it")
+		}
+		if data, err = s.Box.OpenFile(data); err != nil {
+			return r, nil, errors.New("receipts: this file could not be opened with the current key")
+		}
+	}
 	return r, data, nil
+}
+
+// atRest is what goes into the database: sealed when the owner turned that on.
+func (s *Service) atRest(data []byte) []byte {
+	if s.EncryptFiles && s.Box != nil {
+		return s.Box.SealFile(data)
+	}
+	return data
 }
 
 // Entry is what the owner types in (or the reader found).

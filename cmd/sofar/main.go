@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/alec-jensen/sofar/internal/alerts"
+	"github.com/alec-jensen/sofar/internal/backup"
 	"github.com/alec-jensen/sofar/internal/fx"
 	"github.com/alec-jensen/sofar/internal/playjob"
 	"github.com/alec-jensen/sofar/internal/receipts"
@@ -52,6 +53,7 @@ const usage = `usage: sofar <command>
   migrate up|status                    apply or list database migrations
   recompute [--all | --from YYYY-MM]   rebuild month snapshots (default: whatever is dirty)
   import-legacy --dry-run|--apply      carry the pre-rebuild data into the new schema
+  api METHOD /api/v1/path [--data JSON|-]  call a running sofar with an API token (SOFAR_TOKEN, SOFAR_URL)
   vapid                                print a new pair of Web Push keys`
 
 func main() {
@@ -69,6 +71,8 @@ func main() {
 		err = migrate(os.Args[2:])
 	case "recompute":
 		err = recomputeCmd(os.Args[2:])
+	case "api":
+		err = apiCmd(os.Args[2:])
 	case "import-legacy":
 		err = importLegacyCmd(os.Args[2:])
 	case "help", "-h", "--help":
@@ -237,6 +241,7 @@ func serve(args []string) error {
 		q.Register(fx.Kind, fx.Handler(deps.FX))
 		q.Register(alerts.Kind, alerts.Handler(deps.Alerts))
 		q.Register(webhooks.Kind, webhooks.Handler(deps.Webhooks))
+		q.Register(backup.Kind, backup.Handler(deps.Backup, cfg.HomeTZ))
 		q.Register(playjob.Kind, playjob.Handler(&playjob.Notifier{DB: db, Play: deps.Play, Alerts: deps.Alerts, Now: deps.Recompute.Now, Home: cfg.HomeTZ,
 			Push: func(ctx context.Context, p notify.Payload) error {
 				if !push.Configured() {
@@ -255,6 +260,7 @@ func serve(args []string) error {
 		sched.Add(reminders.Periodic())
 		sched.Add(alerts.Periodic())
 		sched.Add(webhooks.Periodic())
+		sched.Add(backup.Periodic())
 		sched.Add(fx.Periodic())
 		sched.Add(playjob.Periodic())
 		sched.Add(subs.Periodic())

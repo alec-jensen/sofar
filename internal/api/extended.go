@@ -550,6 +550,9 @@ func (s *server) deleteMileage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) taxExport(w http.ResponseWriter, r *http.Request) {
+	if !s.stepUp(w, r) {
+		return
+	}
 	y, err := strconv.Atoi(r.PathValue("year"))
 	if err != nil || y < 2000 || y > 2200 {
 		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Give a year like 2026.")

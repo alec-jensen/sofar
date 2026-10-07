@@ -5,6 +5,7 @@ import (
 	"github.com/alec-jensen/sofar/internal/accounts"
 	"github.com/alec-jensen/sofar/internal/alerts"
 	"github.com/alec-jensen/sofar/internal/assistant"
+	"github.com/alec-jensen/sofar/internal/backup"
 	"github.com/alec-jensen/sofar/internal/budgetcfg"
 	"github.com/alec-jensen/sofar/internal/cashflow"
 	"github.com/alec-jensen/sofar/internal/categories"
@@ -107,6 +108,8 @@ func WithDomain(d Deps) Deps {
 	d.Tokens.Now = d.Recompute.Now
 	d.Webhooks = webhooks.New(d.DB, d.Box)
 	d.Webhooks.Now = d.Recompute.Now
+	d.Backup = backup.New(d.DB, d.Box)
+	d.Backup.Now = d.Recompute.Now
 	d.Assistant = assistant.New(d.DB, d.Box)
 	d.Assistant.Now = d.Recompute.Now
 	if pk, err := passkeys.New(d.DB, d.Cfg.Origin); err == nil {
@@ -154,6 +157,7 @@ func WithDomain(d Deps) Deps {
 	d.Categorize = categorize.New(d.DB, d.Ledger, reg)
 	d.Categorize.Now = d.Recompute.Now
 	d.Receipts = receipts.New(d.DB, d.Ledger, d.Categorize, d.Recompute.Home)
+	d.Receipts.Box, d.Receipts.EncryptFiles = d.Box, d.Cfg.EncryptFiles
 	d.Receipts.Now = d.Recompute.Now
 	d.Events = reg
 	return d
