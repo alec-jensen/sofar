@@ -29,6 +29,9 @@ import Alerts from "../screens/Alerts";
 import Reports from "../screens/Reports";
 import Receipts from "../screens/Receipts";
 import Import from "../screens/Import";
+import Orders from "../screens/Orders";
+import Holdings from "../screens/Holdings";
+import Dashboard from "../screens/Dashboard";
 import { StepUpProvider } from "./stepup";
 
 const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
@@ -56,6 +59,9 @@ const MORE: { screen: Screen; label: string }[] = [
   { screen: "subs", label: "subscriptions" },
   { screen: "receipts", label: "receipts" },
   { screen: "import", label: "import a file" },
+  { screen: "orders", label: "order history" },
+  { screen: "holdings", label: "investments" },
+  { screen: "dashboard", label: "home layout" },
   { screen: "networth", label: "net worth" },
   { screen: "debts", label: "debts" },
   { screen: "trips", label: "trips" },
@@ -179,6 +185,9 @@ function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => vo
     reports: <Reports />,
     receipts: <Receipts />,
     import: <Import />,
+    orders: <Orders />,
+    holdings: <Holdings />,
+    dashboard: <Dashboard />,
     debts: <Debts />,
     trips: <Trips />,
     tax: <Tax />,

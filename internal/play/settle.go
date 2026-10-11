@@ -129,7 +129,89 @@ func (s *Service) SetSettings(ctx context.Context, in Settings) (Settings, error
 	if err != nil {
 		return in, err
 	}
+	if in.Level != LevelOff && cur.EnabledOn == nil {
+		if err = s.captureBaseline(ctx); err != nil {
+			return in, err
+		}
+	}
 	return s.GetSettings(ctx)
+}
+
+// captureBaseline remembers what the counters read when the grove was first turned on, so badges are for what happens
+// from then on. The owner can ask for the earlier ones once (Backfill).
+func (s *Service) captureBaseline(ctx context.Context) error {
+	c, err := s.Repo.Counters(ctx, s.today())
+	if err != nil {
+		return err
+	}
+	raw, _ := json.Marshal(c)
+	_, err = s.DB.ExecContext(ctx, `UPDATE play_settings SET baseline=$1, backfilled_on=NULL WHERE id=1`, raw)
+	return err
+}
+
+// ErrBackfilled means the one-time backfill was already done (or the grove is off).
+var ErrBackfilled = errors.New("play: the badges for earlier achievements were already added, or the grove is off")
+
+// Backfill grants the badges for things done before the grove was turned on. Badges only, never growth, and only once.
+func (s *Service) Backfill(ctx context.Context) ([]string, error) {
+	set, err := s.GetSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if set.Level == LevelOff || set.EnabledOn == nil {
+		return nil, ErrBackfilled
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE play_settings SET backfilled_on=$1::date WHERE id=1 AND backfilled_on IS NULL`, s.today().String())
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ErrBackfilled
+	}
+	return s.settleAwards(ctx, s.today())
+}
+
+// backfillAvailable says whether the grove was turned on with earlier achievements on record that no badge covers yet.
+func (s *Service) backfillAvailable(ctx context.Context) bool {
+	var raw []byte
+	var back sql.NullString
+	if s.DB.QueryRowContext(ctx, `SELECT baseline, to_char(backfilled_on,'YYYY-MM-DD') FROM play_settings WHERE id=1`).Scan(&raw, &back) != nil || back.Valid || len(raw) == 0 {
+		return false
+	}
+	var b Counters
+	if json.Unmarshal(raw, &b) != nil {
+		return false
+	}
+	return b.MerchantsTaught+b.MistakesCaught+b.GoalsCompleted+b.ReceivablesCollected+b.DuplicatesCaught+b.LinksMade+b.Imports > 0
+}
+
+// awardCounters are the counters badges are judged on: what happened since the grove was turned on, or everything
+// after a backfill. A grove turned on before baselines existed counts everything, as it always did.
+func (s *Service) awardCounters(ctx context.Context, c Counters) (Counters, bool, error) {
+	var raw []byte
+	var back sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT baseline, to_char(backfilled_on,'YYYY-MM-DD') FROM play_settings WHERE id=1`).Scan(&raw, &back)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, true, nil
+	}
+	if err != nil {
+		return c, true, err
+	}
+	if back.Valid || len(raw) == 0 {
+		return c, true, nil
+	}
+	var b Counters
+	if json.Unmarshal(raw, &b) != nil {
+		return c, true, nil
+	}
+	c.MerchantsTaught -= b.MerchantsTaught
+	c.MistakesCaught -= b.MistakesCaught
+	c.GoalsCompleted -= b.GoalsCompleted
+	c.ReceivablesCollected -= b.ReceivablesCollected
+	c.DuplicatesCaught -= b.DuplicatesCaught
+	c.LinksMade -= b.LinksMade
+	c.Imports -= b.Imports
+	return c, false, nil
 }
 
 // Reset deletes every piece of play data (the settings stay).
@@ -147,7 +229,10 @@ func (s *Service) Reset(ctx context.Context) error {
 	if _, err = tx.ExecContext(ctx, `UPDATE play_settings SET enabled_on=$1::date, rest_until=NULL WHERE id=1`, s.today().String()); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	return s.captureBaseline(ctx)
 }
 
 func (s *Service) loadState(ctx context.Context, q interface {
@@ -422,6 +507,10 @@ func (s *Service) settleAwards(ctx context.Context, today civil.Date) ([]string,
 	if err != nil {
 		return nil, err
 	}
+	c, everything, err := s.awardCounters(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	f, err := s.Repo.Facts(ctx, today)
 	if err != nil {
 		return nil, err
@@ -452,7 +541,15 @@ func (s *Service) settleAwards(ctx context.Context, today civil.Date) ([]string,
 		}
 	}
 	// clean books, for each finished month that qualifies
-	months, err := s.Repo.MonthHealths(ctx, today.Month().AddMonths(-12), today.Month().Prev())
+	firstMonth := today.Month().AddMonths(-12)
+	if !everything {
+		if set, serr := s.GetSettings(ctx); serr == nil && set.EnabledOn != nil {
+			if en, perr := civil.ParseDate(*set.EnabledOn); perr == nil && firstMonth.Before(en.Month().Next()) {
+				firstMonth = en.Month().Next() // only months that finished after the grove was turned on
+			}
+		}
+	}
+	months, err := s.Repo.MonthHealths(ctx, firstMonth, today.Month().Prev())
 	if err != nil {
 		return nil, err
 	}

@@ -54,6 +54,27 @@ func (s *server) resetPlay(w http.ResponseWriter, r *http.Request) {
 	s.getPlay(w, r)
 }
 
+// backfillPlay gives badges for what was done before the grove was turned on. It is asked for, once, and never grants growth.
+func (s *server) backfillPlay(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Confirm bool `json:"confirm"`
+	}
+	if httpx.Decode(r, &in) != nil || !in.Confirm {
+		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Send confirm: true to add the badges for earlier achievements.")
+		return
+	}
+	got, err := s.Play.Backfill(r.Context())
+	if errors.Is(err, play.ErrBackfilled) {
+		httpx.Fail(w, http.StatusConflict, "already_done", "The badges for earlier achievements were already added, or the grove is off.")
+		return
+	}
+	if err != nil {
+		s.playFail(w, err)
+		return
+	}
+	httpx.Respond(w, map[string]any{"granted": append([]string{}, got...)})
+}
+
 func (s *server) settlePlay(w http.ResponseWriter, r *http.Request) {
 	res, err := s.Play.Settle(r.Context())
 	if err != nil {

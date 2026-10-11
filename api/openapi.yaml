@@ -2283,6 +2283,20 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/backfill:
+    post:
+      tags: [play]
+      summary: once, give badges (never growth) for what was done before the grove was turned on
+      operationId: backfillPlay
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Obj" }
+      responses:
+        "200": { $ref: "#/components/responses/ObjOk" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/play/settle:
     post:
       tags: [play]

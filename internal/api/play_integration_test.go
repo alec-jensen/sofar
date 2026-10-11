@@ -45,6 +45,7 @@ func TestS19_25_PlayAPI(t *testing.T) {
 	ch := c.must("POST", "/api/v1/play/challenges", `{"title":"a week without takeout"}`, 201)
 	c.must("POST", "/api/v1/play/challenges/"+str(ch["kind"])+"/done", `{}`, 200)
 	c.must("POST", "/api/v1/play/challenges/own:0/done", `{}`, 404)
+	c.must("POST", "/api/v1/play/backfill", `{}`, 400)
 	c.must("POST", "/api/v1/play/reset", `{}`, 400)
 	c.must("POST", "/api/v1/play/reset", `{"confirm":true}`, 200)
 	ex, err := c.srv.Play.Export(context.Background())

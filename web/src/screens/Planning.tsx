@@ -139,6 +139,55 @@ export function NetWorth() {
 // ---- debts (S19.11) ----
 
 type Debt = { id: string; name: string; apr_bp: number; minimum: number; balance: number; paid_off_on: string | null };
+type LoanRow = { n: number; month: unknown; payment: number; interest: number; principal: number; balance: number };
+
+function Schedule({ id, extra }: { id: string; extra: string }) {
+  const res = useResource<{ payment: number; total_interest: number; rows: LoanRow[] }>(`/debts/${id}/schedule?extra=${toCents(extra)}`);
+  return (
+    <Async res={res} empty={(d) => d.rows.length === 0 && "this debt has no terms to build a schedule from. add a starting amount and a number of months."}>
+      {(d) => (
+        <div className="stack">
+          <p>
+            each payment <Money cents={d.payment} exact />, <Money cents={d.total_interest} /> in interest over {d.rows.length} months
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">month</th>
+                  <th scope="col">paid</th>
+                  <th scope="col">interest</th>
+                  <th scope="col">principal</th>
+                  <th scope="col">left</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.rows.map((r) => (
+                  <tr key={r.n}>
+                    <th scope="row">{ymText(r.month)}</th>
+                    <td>
+                      <Money cents={r.payment} exact />
+                    </td>
+                    <td>
+                      <Money cents={r.interest} exact />
+                    </td>
+                    <td>
+                      <Money cents={r.principal} exact />
+                    </td>
+                    <td>
+                      <Money cents={r.balance} exact />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </Async>
+  );
+}
+
 type Plan = { strategy: string; months: number; total_interest: number; total_paid: number; payoffs: { id: string; name: string; month: unknown; months: number; interest: number }[]; never_paid_off: string[] };
 
 export function Debts() {
@@ -146,6 +195,7 @@ export function Debts() {
   const [extra, setExtra] = useState("");
   const plans = useResource<{ plans: Plan[]; goal_extra: number }>(`/debts/plan?extra=${toCents(extra)}`);
   const f = useForm({ name: "", apr: "", minimum: "", balance: "" });
+  const [sched, setSched] = useState("");
   const toast = useToast();
   return (
     <Page title="debts">
@@ -163,6 +213,9 @@ export function Debts() {
                   ) : (
                     <>
                       <Money cents={x.balance} />
+                      <button className="button" aria-expanded={sched === x.id} onClick={() => setSched(sched === x.id ? "" : x.id)}>
+                        schedule
+                      </button>
                       <button
                         className="button"
                         onClick={async () => {
@@ -180,6 +233,11 @@ export function Debts() {
           </Card>
         )}
       </Async>
+      {sched && (
+        <Card title="month by month">
+          <Schedule id={sched} extra={extra} />
+        </Card>
+      )}
       {(debts.data?.items.filter((x) => !x.paid_off_on).length ?? 0) > 0 && (
         <Card title="ways to pay it down">
           <label className="field">

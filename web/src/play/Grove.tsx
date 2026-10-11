@@ -29,6 +29,7 @@ type Overview = {
   fluency?: { tier: string; text: string; first_pass_accuracy: number; caught: number };
   grove?: GroveData;
   text?: string;
+  backfill_available?: boolean;
 };
 
 /** Celebration size from the dial: none at 0 or when the device asks for reduced motion. */
@@ -71,6 +72,7 @@ export default function Grove() {
                   {o.fluency.first_pass_accuracy >= 0 && <p className="muted">right {o.fluency.first_pass_accuracy} percent of the time this month</p>}
                 </Card>
               )}
+              {o.backfill_available && <Backfill />}
               {o.settings.components?.recap && <SeasonCard />}
               {o.quests && (
                 <Card title={PLAY.quests}>
@@ -137,6 +139,31 @@ export default function Grove() {
         }
       </Async>
     </Page>
+  );
+}
+
+function Backfill() {
+  const toast = useToast();
+  const [err, setErr] = useState("");
+  return (
+    <Card title={PLAY.backfillTitle}>
+      <p>{PLAY.backfillBody}</p>
+      {err && <p className="state state-error" role="alert">{err}</p>}
+      <button
+        className="button"
+        onClick={async () => {
+          try {
+            const out = await post<{ granted: string[] }>("/play/backfill", { confirm: true });
+            toast(`${PLAY.backfillDone}: ${out.granted.length}`);
+            bump();
+          } catch (x) {
+            setErr(x instanceof Error ? x.message : "that did not work.");
+          }
+        }}
+      >
+        {PLAY.backfillGo}
+      </button>
+    </Card>
   );
 }
 

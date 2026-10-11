@@ -5,6 +5,7 @@ import { type Home as HomeData } from "../data/client";
 import { dollars } from "../shell/format";
 import { Async, Money, Card, usePrivacy } from "../app/ui";
 import { navigate, type Screen } from "../app/router";
+import HomeExtras from "./HomeExtras";
 
 type Explain = { sentences: string[]; spend_left_lines: { label: string; amount: number }[] };
 type Owed = { receivables: { status: string; amount: number; received: number }[]; held: unknown[]; alerts: unknown[] };
@@ -36,9 +37,9 @@ function Why({ month }: { month: string }) {
   );
 }
 
-function Strip({ home, owed }: { home: HomeData; owed: number }) {
+function Strip({ home, owed, showPot = true }: { home: HomeData; owed: number; showPot?: boolean }) {
   const items: { label: string; value: number; go: Screen }[] = [];
-  if (home.uncategorized > 0) items.push({ label: "uncategorized", value: home.uncategorized, go: "uncategorized" });
+  if (showPot && home.uncategorized > 0) items.push({ label: "uncategorized", value: home.uncategorized, go: "uncategorized" });
   if (owed > 0) items.push({ label: "owed to you", value: owed, go: "owed" });
   if (home.held_deposits > 0) items.push({ label: "held until reviewed", value: home.held_deposits, go: "review" });
   if (items.length === 0) return null;
@@ -93,6 +94,9 @@ function Prompt({ home, overspent }: { home: HomeData; overspent: boolean }) {
 export default function Home() {
   const res = useResource<HomeData>("/home");
   const owed = useResource<Owed>("/owed");
+  const layout = useResource<{ cards: { kind: string; ref: string; enabled: boolean }[] }>("/dashboard");
+  // the owner chooses what shows (home layout); until it loads, or if it cannot, everything shows
+  const shows = (kind: string) => layout.data?.cards.find((c) => c.kind === kind)?.enabled !== false;
   const [showWhy, setShowWhy] = useState(false);
   const { hidden } = usePrivacy();
   return (
@@ -104,10 +108,11 @@ export default function Home() {
           const state = res.offline ? "offline" : home.stale ? "stale" : home.partial ? "partial" : "normal";
           return (
             <>
+              {shows("hero") && (
               <div className="hero" role="group" aria-label="safe to spend" data-state={state}>
                 <h1>safe to spend this month</h1>
                 <strong className="hero-number">{quiet ? "—" : hidden ? <Money cents={home.spend_left} /> : <RollingNumber value={home.spend_left} format={(v) => dollars(Math.round(v))} />}</strong>
-                <p>{quiet || (home.spend_left < 0 ? `you are over by ${dollars(-home.spend_left)} this month` : `about ${dollars(home.per_day)} a day`)}</p>
+                <p>{quiet || (home.spend_left < 0 ? `you are over by ${dollars(-home.spend_left)} this month` : shows("per_day") ? `about ${dollars(home.per_day)} a day` : "")}</p>
                 {!quiet && (home.pending_out ?? 0) > 0 && (
                   <p>
                     {dollars(home.pending_out!)} is still pending. about {dollars(home.safe_after_pending ?? 0)} is left once it posts.
@@ -124,9 +129,11 @@ export default function Home() {
                   </button>
                 )}
               </div>
-              {showWhy && <Why month={home.month} />}
-              <Strip home={home} owed={open} />
-              <Prompt home={home} overspent={!quiet && home.spend_left < 0} />
+              )}
+              {showWhy && shows("hero") && <Why month={home.month} />}
+              <Strip home={home} owed={shows("owed") ? open : 0} showPot={shows("pot")} />
+              {shows("review_queue") && <Prompt home={home} overspent={!quiet && home.spend_left < 0} />}
+              {layout.data && <HomeExtras cards={layout.data.cards} />}
               <button className="text-button" onClick={() => navigate("buy")}>
                 should i buy this?
               </button>

@@ -412,6 +412,8 @@ type Overview struct {
 	Fluency  *Fluency `json:"fluency,omitempty"`
 	Grove    *Grove   `json:"grove,omitempty"`
 	Text     string   `json:"text,omitempty"`
+	// BackfillAvailable is true when there are earlier achievements the owner could still ask to be given badges for.
+	BackfillAvailable bool `json:"backfill_available,omitempty"`
 }
 
 // WeekNow is this week so far.
@@ -435,6 +437,7 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 		o.Text = Strings["grove_off"]
 		return o, nil
 	}
+	o.BackfillAvailable = s.backfillAvailable(ctx)
 	today := s.today()
 	if set.Components["growth"] {
 		if o.Growth, err = s.totalGrowth(ctx); err != nil {
