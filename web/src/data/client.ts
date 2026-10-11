@@ -108,6 +108,10 @@ export type Home = {
   held_deposits: number;
   plan_so_far: number;
   plan_expected: number;
+  /** pending money going out (never in the plan) and the number left once it posts; absent on older servers */
+  pending_out?: number;
+  safe_after_pending?: number;
+  cash_check?: { amber: boolean; free: number } | null;
 };
 
 export type CategoryGroup = { id: string; name: string; bucket: string; categories: { id: string; name: string }[] };

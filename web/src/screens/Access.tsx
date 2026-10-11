@@ -5,6 +5,7 @@ import { bump } from "../data/sync";
 import { useStepUp } from "../app/stepup";
 import { Async, Card, Page, Status, useToast } from "../app/ui";
 import { createPasskey, type CreationOptions } from "../shell/webauthn";
+import { Assistant, SingleSignOn } from "./AssistantSso";
 
 type Token = { id: string; name: string; prefix: string; scopes: string[]; rate_per_min: number; expires_at: string | null; last_used_at: string | null; created_at: string };
 type Hook = { id: string; name: string; url: string; events: string[]; allow_private: boolean; enabled: boolean };
@@ -463,6 +464,8 @@ export default function Access() {
       <Tokens />
       <Webhooks />
       <Passkeys />
+      <SingleSignOn />
+      <Assistant />
       <Sessions />
       <AuditLog />
     </Page>

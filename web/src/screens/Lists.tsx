@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useResource } from "../data/useResource";
 import { post, patch, del, type CategoryGroup, type Txn } from "../data/client";
 import { bump } from "../data/sync";
+import Split from "./Split";
 import { Async, CATEGORY_LABEL, Card, Chip, Empty, Money, Page, Sheet, Status, useToast } from "../app/ui";
 
 // ---- bills and subscriptions ----
@@ -462,6 +463,7 @@ export function Activity() {
 type Debug = { category: string | null; steps: { name: string; matched: boolean; reason: string; skipped: string; won: string[] }[] };
 
 function Detail({ txn, groups, onClose }: { txn: Txn | null; groups: CategoryGroup[]; onClose: () => void }) {
+  const [splitting, setSplitting] = useState(false);
   const dbg = useResource<Debug>(txn ? `/debug/rules/${txn.id}` : null);
   return (
     <Sheet title={txn ? txn.payee || txn.description : ""} open={!!txn} onClose={onClose}>
@@ -480,6 +482,7 @@ function Detail({ txn, groups, onClose }: { txn: Txn | null; groups: CategoryGro
             <dd>{txn.month}</dd>
           </dl>
           {txn.note && <p>{txn.note}</p>}
+          {!txn.pending && (splitting ? <Split txn={txn} groups={groups} onDone={() => { setSplitting(false); onClose(); }} /> : <button className="button" onClick={() => setSplitting(true)}>split this</button>)}
           <details>
             <summary>why it was categorized this way</summary>
             <Async res={dbg}>

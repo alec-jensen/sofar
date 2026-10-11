@@ -108,6 +108,12 @@ export default function Home() {
                 <h1>safe to spend this month</h1>
                 <strong className="hero-number">{quiet ? "—" : hidden ? <Money cents={home.spend_left} /> : <RollingNumber value={home.spend_left} format={(v) => dollars(Math.round(v))} />}</strong>
                 <p>{quiet || (home.spend_left < 0 ? `you are over by ${dollars(-home.spend_left)} this month` : `about ${dollars(home.per_day)} a day`)}</p>
+                {!quiet && (home.pending_out ?? 0) > 0 && (
+                  <p>
+                    {dollars(home.pending_out!)} is still pending. about {dollars(home.safe_after_pending ?? 0)} is left once it posts.
+                  </p>
+                )}
+                {!quiet && home.cash_check?.amber && <p>after the bills and card payments coming up, your accounts will have about {dollars(home.cash_check.free)} free, which is less than this number.</p>}
                 {!quiet && home.overcommitted > 0 && <p>fixed costs are {dollars(home.overcommitted)} over the plan</p>}
                 {home.partial && <p>some accounts are missing earlier data, so this plan is partial.</p>}
                 {(home.stale || res.offline) && home.data_as_of && <p>data as of {new Date(home.data_as_of).toLocaleString()}</p>}

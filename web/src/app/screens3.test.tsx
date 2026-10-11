@@ -220,3 +220,38 @@ describe("receipts and import (S19.5, S19.6)", () => {
     expect(guess(header)).toMatchObject({ date: "Posted Date", description: "Details", debit: "Debit", credit: "Credit", id: "Transaction ID" });
   });
 });
+
+import Split from "../screens/Split";
+
+describe("splitting a transaction (S19.6)", () => {
+  const txn = { id: "t1", account_id: "a", date: "2026-10-01", amount: -10000, description: "COSTCO", payee: "", pending: false, category_id: null, bucket: null, note: "", hidden: false, reviewed: false, month: "2026-10", tags: [] };
+  const grp = [{ id: "sp", name: "spending", bucket: "spending", categories: [{ id: "groceries", name: "groceries" }, { id: "home_household", name: "household" }] }];
+
+  it("saves only when the parts add up to the total, with the transaction's sign", async () => {
+    const api = mockApi({ "GET /transactions/t1/split-suggestion": { suggestion: null }, "POST /transactions/t1/split": { transaction: {}, event_ids: [1] } });
+    const user = userEvent.setup();
+    wrap(<Split txn={txn} groups={grp} onDone={() => {}} />);
+    const save = screen.getByRole("button", { name: "save the split" });
+    await user.type(screen.getAllByLabelText(/^part/)[0], "70");
+    await user.selectOptions(screen.getAllByLabelText("category")[0], "groceries");
+    await user.type(screen.getAllByLabelText(/^part/)[1], "20");
+    await user.selectOptions(screen.getAllByLabelText("category")[1], "home_household");
+    expect(await screen.findByText(/still to place/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await user.clear(screen.getAllByLabelText(/^part/)[1]);
+    await user.type(screen.getAllByLabelText(/^part/)[1], "30");
+    expect(screen.getByText("it adds up")).toBeInTheDocument();
+    await user.click(save);
+    await waitFor(() => expect(api.calls.find((c) => c.method === "POST")?.body).toEqual({ parts: [{ amount: -7000, category_id: "groceries", note: "" }, { amount: -3000, category_id: "home_household", note: "" }] }));
+  });
+
+  it("offers the split you usually make, and uses it only when asked", async () => {
+    mockApi({ "GET /transactions/t1/split-suggestion": { suggestion: { merchant: "costco", evidence: "70/30 groceries and household, 4 of 5 times", parts: [{ amount: -7000, category_id: "groceries" }, { amount: -3000, category_id: "home_household" }] } } });
+    const user = userEvent.setup();
+    wrap(<Split txn={txn} groups={grp} onDone={() => {}} />);
+    expect(await screen.findByText(/you usually split costco/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "save the split" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "use that" }));
+    expect(screen.getByRole("button", { name: "save the split" })).toBeEnabled();
+  });
+});
