@@ -255,3 +255,16 @@ func TestA9_9_StepUpGuessesAreRateLimited(t *testing.T) {
 	// after ten failures from one address the eleventh is refused before the password is even checked
 	c.must("POST", "/api/v1/security/step-up", `{"password":"`+pw+`"}`, 429)
 }
+
+// A passkey belongs to a domain name. Reached by an address (a trial on this machine, the demo), the passkey routes
+// say so instead of failing.
+func TestS19_19_PasskeysSayPlainlyWhenUnavailable(t *testing.T) {
+	c := signedIn(t)
+	deps := c.srv
+	deps.Passkeys = nil
+	c2 := &client{t: t, h: New(deps), srv: deps, cookie: c.cookie}
+	c2.must("GET", "/api/v1/passkeys", "", 404)
+	if code, _, _ := c2.do("POST", "/api/v1/auth/passkey/begin", `{}`); code != 404 {
+		t.Fatalf("%d", code)
+	}
+}

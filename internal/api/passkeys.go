@@ -10,6 +10,18 @@ import (
 	"github.com/alec-jensen/sofar/internal/passkeys"
 )
 
+// havePasskeys answers plainly when passkeys cannot work here: a passkey is tied to a domain name, so a server reached
+// by an IP address (a trial on this machine, a demo) has none.
+func (s *server) havePasskeys(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.Passkeys == nil {
+			httpx.Fail(w, http.StatusNotFound, "passkeys_unavailable", "Passkeys need a domain name, and this server is reached by an address.")
+			return
+		}
+		h(w, r)
+	}
+}
+
 func (s *server) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	if !s.stepUp(w, r) {
 		return

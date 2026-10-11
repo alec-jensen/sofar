@@ -107,14 +107,14 @@ A-001 to A-010 were filed while writing the implementation plan (`docs/plan/engi
 - owner decision:
 
 ### A-009: demo mode
-- status: proposed
+- status: accepted
 - date: 2026-10-05
 - spec section: S17 (server authoritative), ADR-0003
 - spec says: budget math is never reimplemented in TypeScript.
 - finding / evidence: the current app has a demo mode that computes budgets in the browser from sample data. The spec does not mention a demo.
 - proposed change: remove the client-side demo in M8. Add a server-side demo (`sofar demo` seeds a synthetic year from the simulation generator into a throwaway database) in M12, or drop the demo entirely.
 - interim behavior: the demo keeps working until M8 replaces the client, then is removed. The server-side demo is not built unless the owner approves it.
-- owner decision:
+- owner decision: build it. The owner asked for everything to be built on 2026-10-11 ("build out everything"), so `sofar demo` exists. It can be removed (`cmd/sofar/demo.go`) if that was not meant to include the demo.
 
 ### A-010: "short intervals" in boundary attribution
 - status: proposed

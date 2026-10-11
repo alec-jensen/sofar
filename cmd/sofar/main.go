@@ -54,6 +54,7 @@ const usage = `usage: sofar <command>
   recompute [--all | --from YYYY-MM]   rebuild month snapshots (default: whatever is dirty)
   import-legacy --dry-run|--apply      carry the pre-rebuild data into the new schema
   api METHOD /api/v1/path [--data JSON|-]  call a running sofar with an API token (SOFAR_TOKEN, SOFAR_URL)
+  demo [--addr 127.0.0.1:8090]         one simulated year, read-only, in a throwaway database
   vapid                                print a new pair of Web Push keys`
 
 func main() {
@@ -71,6 +72,8 @@ func main() {
 		err = migrate(os.Args[2:])
 	case "recompute":
 		err = recomputeCmd(os.Args[2:])
+	case "demo":
+		err = demoCmd(os.Args[2:])
 	case "api":
 		err = apiCmd(os.Args[2:])
 	case "import-legacy":

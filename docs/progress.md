@@ -194,3 +194,8 @@ Update at the end of every work session. Newest entry first.
 
 ### 2026-10-11: S3 backup target removed (Claude Sonnet 5.5)
 - The owner does not want an S3 integration (A-011). The signer, the s3 target kind, its fields and its form are removed from `internal/backup`, the schedule view and the web screen; the S3 mentions in the spec, the m11 plan and the self-hosting guide are updated. Earlier progress entries that describe it are history. A scheduled backup now goes to a folder or a WebDAV share.
+
+### 2026-10-11: everything the plan allows (Claude Sonnet 5.5)
+- **Built since the last entry:** the one-time badge backfill (the grove now starts from the day it is turned on; the owner can ask once for badges, never growth, for earlier achievements; migration 00029), the debt loan schedule, an investments screen for typing in holdings, the order-history import and split-by-item screen, the home layout editor (the home screen follows it), and `sofar demo` (A-009), one simulated year in a throwaway database served read-only.
+- **Found by looking at the real app in a browser (through the demo):** the passkey routes crashed with a 500 when the server is reached by an IP address, because passkeys need a domain name and the service never started; they now say so plainly. Every route renders without errors at desktop and phone width, and the phone layout looks right in the screenshots I took.
+- **Still open, all needing the owner:** see `docs/review-guide.md`. Playwright is unrun (browser download), the live probe and the importer dry run need your credentials and data, and SimpleFIN holdings cannot be built until the probe shows the real shape.

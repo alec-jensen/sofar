@@ -53,6 +53,7 @@ Set `SOFAR_TEST_DATABASE_URL` to use your own Postgres for the integration tests
 | `docs/progress.md` | what was built and what is left, newest last |
 | `docs/config-defaults.md` | every default the spec left open, all changeable |
 | `docs/spec-amendments.md` | the only way the spec's behaviour changes |
+| `docs/review-guide.md` | what to look at and try, in order |
 | `docs/self-hosting.md` | install, TLS, backup and restore, upgrade, rollback, recovery |
 | `api/openapi.yaml` | the API contract; every response in the API tests is checked against it |
 | `internal/budget` | all budget math, pure (no I/O) |
@@ -64,5 +65,6 @@ sofar serve [--api=true] [--worker=true]
 sofar migrate up|status
 sofar recompute [--all | --from YYYY-MM]
 sofar api GET /api/v1/glance        # with SOFAR_TOKEN or SOFAR_TOKEN_FILE
+sofar demo                          # one simulated year, read-only, in a throwaway database
 sofar vapid                         # a new pair of Web Push keys
 ```
