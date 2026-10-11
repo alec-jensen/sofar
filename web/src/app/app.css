@@ -205,3 +205,10 @@ progress { inline-size: 100%; }
 .table-wrap th, .table-wrap td { padding: 6px 8px; text-align: end; white-space: nowrap; }
 .table-wrap th[scope="row"], .table-wrap thead th:first-child { text-align: start; }
 .letter { white-space: pre-wrap; font: inherit; padding: 10px 12px; border-radius: 10px; background: var(--card-2, rgba(127, 127, 127, 0.12)); }
+
+/* the moment the review queue empties: grows a little, once. nothing moves at intensity 0 or with reduced motion */
+@keyframes grew { from { transform: scale(0.92); opacity: 0.4; } 60% { transform: scale(1.04); opacity: 1; } to { transform: scale(1); } }
+.celebrate-1 > * { animation: grew 0.5s ease-out 1; }
+.celebrate-2 > * { animation: grew 0.8s ease-out 1; }
+.celebrate-3 > * { animation: grew 1.2s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .celebrate > * { animation: none; } }

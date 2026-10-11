@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetCacheForTests } from "../data/cache";
@@ -89,5 +89,21 @@ describe("the copy lint", () => {
   it("T9: every client string passes, and the lint catches what it should", () => {
     for (const s of Object.values(PLAY)) expect(lint(s), s).toEqual([]);
     for (const bad of ["you failed", "streak broken", "you lost it", "a missed day", "you are behind", "nice!", "Hello"]) expect(lint(bad), bad).not.toEqual([]);
+  });
+});
+
+describe("the review-complete moment (S19.25)", () => {
+  it("does not move at intensity 0, and grows at intensity 2", async () => {
+    const { Celebrate } = await import("./Celebrate");
+    const run = async (intensity: number) => {
+      mockApi({ "GET /play": { level: "full", settings: { intensity } } });
+      const { container, unmount } = render(<Celebrate>all caught up</Celebrate>);
+      await waitFor(() => expect(container.querySelector("[data-celebration]")?.getAttribute("data-celebration")).toBe(String(intensity)));
+      const cls = container.firstElementChild!.className;
+      unmount();
+      return cls;
+    };
+    expect(await run(0)).toBe("celebrate-none");
+    expect(await run(2)).toBe("celebrate celebrate-2");
   });
 });

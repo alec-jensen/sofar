@@ -71,6 +71,7 @@ export default function Grove() {
                   {o.fluency.first_pass_accuracy >= 0 && <p className="muted">right {o.fluency.first_pass_accuracy} percent of the time this month</p>}
                 </Card>
               )}
+              {o.settings.components?.recap && <SeasonCard />}
               {o.quests && (
                 <Card title={PLAY.quests}>
                   {o.quests.length === 0 ? (
@@ -136,6 +137,48 @@ export default function Grove() {
         }
       </Async>
     </Page>
+  );
+}
+
+type SeasonData = { month: string; weeks_tended: number; accuracy_now: number; accuracy_before: number; goals_advanced: number; wins: string[]; next: string; lines: string[] };
+
+const lastMonth = () => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
+/** Last month as a season: what grew, in words with no amounts, and a picture to keep. */
+function SeasonCard() {
+  const month = lastMonth();
+  const res = useResource<SeasonData>(`/play/season/${month}`);
+  const [hide, setHide] = useState(false);
+  if (hide) return null;
+  return (
+    <Async res={res}>
+      {(se) => (
+        <Card title={`${PLAY.season}: ${se.month}`}>
+          <ul className="list">
+            {se.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+          {se.wins.length > 0 && <p>
+              {PLAY.earned}: {se.wins.join(", ")}
+            </p>}
+          <p className="muted">{se.next}</p>
+          <div className="row">
+            <a className="button" href={`/api/v1/play/season/${month}/image.svg`} target="_blank" rel="noreferrer">
+              {PLAY.seasonShare}
+            </a>
+            <button className="text-button" onClick={() => setHide(true)}>
+              {PLAY.skip}
+            </button>
+          </div>
+        </Card>
+      )}
+    </Async>
   );
 }
 

@@ -1,4 +1,5 @@
 import { PLAY } from "../play/copy";
+import { Celebrate } from "../play/Celebrate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil } from "lucide-react";
 import { useSwipeCard } from "../useSwipeCard";
@@ -220,7 +221,9 @@ export default function Review() {
               {outliers.length > 0 && <p className="muted">{outliers.length} from that merchant were left for you because the amount looks unusual.</p>}
             </div>
           ) : (
-            <Empty title="all caught up">{PLAY.caughtUp}</Empty>
+            <Celebrate>
+              <Empty title="all caught up">{PLAY.caughtUp}</Empty>
+            </Celebrate>
           )
         }
       </Async>

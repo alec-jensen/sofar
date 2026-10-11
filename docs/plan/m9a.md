@@ -43,7 +43,7 @@ Spec: S19.25 (all of it), S0 principle 10, S0a vocabulary. Architecture: A9.11. 
 - **Fluency** comes from the real S18a metrics (M6.8): first-pass accuracy tiers, known-merchant coverage, teach-once rate, "caught" count, and average review time (informational only).
 - Tests: `TestS19_25_T6_AwardSurvivesRecompute`, `TestS19_25_T7_HiddenShareWithholdsCleanBooks`, `TestS19_25_T8_GoalCompleteMatureTreeAndAward`, `TestS19_25_QuestsNeverSuggestRestriction`.
 
-### [ ] M9a.6 grove rendering (web)
+### [x] M9a.6 grove rendering (web)
 - `grove_state` is a derived cache. Procedural SVG from stable ids and a seed:
   - a goal is a tree, mature with a plaque when complete, pruned (neutral) when borrowed from
   - the EF is a greenhouse or oak
@@ -58,7 +58,7 @@ Spec: S19.25 (all of it), S0 principle 10, S0a vocabulary. Architecture: A9.11. 
 - The "all caught up. something grew." moment on review completion. Celebrations scale with intensity and taper. Intensity 0 with reduced motion means no animation.
 - Tests: Playwright `grove.spec.ts` (levels off, quiet and full; intensity 0; reduced motion; the screen-reader description), plus `TestS19_25_T10_NoAnimationAtIntensityZero`.
 
-### [ ] M9a.7 season recap and notifications
+### [x] M9a.7 season recap and notifications
 - At rollover: a recap card derived from real data (weeks tended, accuracy change, goals advanced, receivables collected, pot planted, wins, one gentle "next"). An image export with amounts hidden by default. Skippable.
 - Play notifications are off by default: an optional weekly recap and a "your grove grew" digest. Never more than one a day, quiet hours apply, and never a loss or guilt message.
 

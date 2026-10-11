@@ -294,6 +294,7 @@ func (s *server) routes() {
 	m.Handle("POST /api/v1/play/challenges", s.protect(s.idempotent(s.playChallenge)))
 	m.Handle("POST /api/v1/play/challenges/{kind}/done", s.protect(s.idempotent(s.playChallengeDone)))
 	m.Handle("GET /api/v1/play/season/{ym}", s.protect(s.playSeason))
+	m.Handle("GET /api/v1/play/season/{ym}/image.svg", s.protect(s.playSeasonImage))
 	m.Handle("GET /api/v1/settings/currency", s.protect(s.getCurrency))
 	m.Handle("PUT /api/v1/settings/currency", s.protect(s.idempotent(s.putCurrency)))
 	m.Handle("GET /api/v1/net-worth", s.protect(s.netWorth))

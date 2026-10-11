@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,6 +38,10 @@ func TestS19_25_PlayAPI(t *testing.T) {
 	}
 	c.must("GET", "/api/v1/play/season/2026-10", "", 200)
 	c.must("GET", "/api/v1/play/season/nope", "", 400)
+	code, svg, hdr := c.raw("GET", "/api/v1/play/season/2026-10/image.svg", "")
+	if code != 200 || hdr.Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(string(svg), "<svg") || strings.Contains(string(svg), "$") {
+		t.Fatalf("the season image is a picture with no amounts in it: %d %s", code, svg)
+	}
 	ch := c.must("POST", "/api/v1/play/challenges", `{"title":"a week without takeout"}`, 201)
 	c.must("POST", "/api/v1/play/challenges/"+str(ch["kind"])+"/done", `{}`, 200)
 	c.must("POST", "/api/v1/play/challenges/own:0/done", `{}`, 404)

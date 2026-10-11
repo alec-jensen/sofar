@@ -6,6 +6,7 @@ import { Async, Card, Money, Page, Status, useToast } from "../app/ui";
 import { toCents } from "./Money";
 import { dollars } from "../shell/format";
 import { navigate } from "../app/router";
+import InsightFeed from "./InsightFeed";
 
 type Forecast = { month: string; plan_so_far: number; plan_expected: number; extras: { label: string; amount: number }[]; suggestions: { label: string; amount: number }[] };
 
@@ -42,8 +43,9 @@ export function Insights() {
           )}
         </Async>
       </Card>
+      <InsightFeed />
       <Card tone="quiet">
-        <p className="muted">trends, a cash timeline and a monthly recap are coming. nothing here changes your numbers.</p>
+        <p className="muted">nothing here changes your numbers. the month's recap is under "how the month went".</p>
       </Card>
     </Page>
   );

@@ -87,6 +87,29 @@ func (s *server) playChallengeDone(w http.ResponseWriter, r *http.Request) {
 	s.getPlay(w, r)
 }
 
+// playSeasonImage is the season recap as a picture to keep or share. It never has an amount in it.
+func (s *server) playSeasonImage(w http.ResponseWriter, r *http.Request) {
+	ym, err := civil.ParseYearMonth(r.PathValue("ym"))
+	if err != nil {
+		httpx.Fail(w, http.StatusBadRequest, "invalid_input", "Month must look like 2026-10.")
+		return
+	}
+	if set, err := s.Play.GetSettings(r.Context()); err != nil || set.Level == play.LevelOff || !set.Components["recap"] {
+		httpx.Fail(w, http.StatusNotFound, "not_found", "The season recap is off.")
+		return
+	}
+	se, err := s.Play.Season(r.Context(), ym)
+	if err != nil {
+		s.playFail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	w.Write(se.SVG())
+}
+
 func (s *server) playSeason(w http.ResponseWriter, r *http.Request) {
 	ym, err := civil.ParseYearMonth(r.PathValue("ym"))
 	if err != nil {

@@ -2336,6 +2336,20 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/ObjOk" }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/play/season/{ym}/image.svg:
+    get:
+      tags: [play]
+      summary: the season recap as an image, with no amounts in it
+      operationId: playSeasonImage
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/Month" }]
+      responses:
+        "200":
+          description: the image
+          content:
+            image/svg+xml:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/settings/currency:
     get:
       tags: [networth]

@@ -3,6 +3,8 @@
 export const PLAY = {
   title: "grove",
   caughtUp: "all caught up. something grew.",
+  earned: "earned",
+  skip: "skip",
   off: "the grove is off. turn it on in settings whenever you like.",
   level: "level",
   week: "this week",

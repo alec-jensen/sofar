@@ -17,6 +17,7 @@ import (
 func init() {
 	// an OFX file is text the contract only needs to see arrive
 	openapi3filter.RegisterBodyDecoder("application/x-ofx", openapi3filter.FileBodyDecoder)
+	openapi3filter.RegisterBodyDecoder("image/svg+xml", openapi3filter.FileBodyDecoder)
 }
 
 var (
