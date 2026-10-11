@@ -27,7 +27,8 @@ export function newKey(): string {
 
 export async function request<T = unknown>(method: Method, path: string, body?: unknown, key?: string): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // the server wants JSON on every write, including a delete that carries no body
+  if (method !== "GET" || body !== undefined) headers["Content-Type"] = "application/json";
   if (key) headers["Idempotency-Key"] = key;
   let r: Response;
   try {

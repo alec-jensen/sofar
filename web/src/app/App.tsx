@@ -20,6 +20,16 @@ import Add from "../screens/Add";
 import Search from "../screens/Search";
 import Palette from "./Palette";
 import Grove from "../play/Grove";
+import Access from "../screens/Access";
+import Data from "../screens/Data";
+import { Debts, NetWorth, Targets, Tax, Trips } from "../screens/Planning";
+import Subs from "../screens/Subs";
+import Recap from "../screens/Recap";
+import Alerts from "../screens/Alerts";
+import Reports from "../screens/Reports";
+import Receipts from "../screens/Receipts";
+import Import from "../screens/Import";
+import { StepUpProvider } from "./stepup";
 
 const TABS: { screen: Screen; label: string; icon: typeof HomeIcon }[] = [
   { screen: "home", label: "home", icon: HomeIcon },
@@ -40,6 +50,19 @@ const MORE: { screen: Screen; label: string }[] = [
   { screen: "insights", label: "insights" },
   { screen: "buy", label: "should i buy this?" },
   { screen: "onboarding", label: "set up again" },
+  { screen: "alerts", label: "alerts" },
+  { screen: "recap", label: "how the month went" },
+  { screen: "reports", label: "reports" },
+  { screen: "subs", label: "subscriptions" },
+  { screen: "receipts", label: "receipts" },
+  { screen: "import", label: "import a file" },
+  { screen: "networth", label: "net worth" },
+  { screen: "debts", label: "debts" },
+  { screen: "trips", label: "trips" },
+  { screen: "tax", label: "tax" },
+  { screen: "targets", label: "soft targets" },
+  { screen: "data", label: "your data: export, backup, delete" },
+  { screen: "access", label: "access and security" },
   { screen: "settings", label: "settings" },
 ];
 
@@ -147,6 +170,19 @@ function Signed({ status, onChanged }: { status: AuthStatus; onChanged: () => vo
     buy: <Buy />,
     add: <Add shared={shared?.text} />,
     grove: <Grove />,
+    access: <Access />,
+    data: <Data />,
+    networth: <NetWorth />,
+    subs: <Subs />,
+    recap: <Recap />,
+    alerts: <Alerts />,
+    reports: <Reports />,
+    receipts: <Receipts />,
+    import: <Import />,
+    debts: <Debts />,
+    trips: <Trips />,
+    tax: <Tax />,
+    targets: <Targets />,
     search: <Search key={param} initial={decodeURIComponent(param)} />,
   }[screen];
   const review = count.data?.review_count ?? 0;
@@ -235,7 +271,9 @@ export default function App() {
   else inner = <Signed status={status} onChanged={refresh} />;
   return (
     <PrivacyProvider>
-      <ToastProvider>{inner}</ToastProvider>
+      <ToastProvider>
+        <StepUpProvider>{inner}</StepUpProvider>
+      </ToastProvider>
     </PrivacyProvider>
   );
 }

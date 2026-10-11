@@ -19,6 +19,7 @@ export function mockApi(routes: Record<string, Route>) {
       const hit = routes[`${method} ${url}`] ?? routes[`${method} ${path}`];
       if (hit === undefined) return new Response(JSON.stringify({ error: { code: "not_found", message: "not found" } }), { status: 404 });
       const body = typeof hit === "function" ? (hit as (i?: RequestInit) => unknown)(init) : hit;
+      if (body instanceof Response) return body;
       return new Response(JSON.stringify(body), { status: 200 });
     }),
   );

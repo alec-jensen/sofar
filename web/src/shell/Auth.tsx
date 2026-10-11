@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { api } from "./api";
+import { getPasskey } from "./webauthn";
 
 // Sign in, or create the one account on a fresh install.
 export function AuthForm({ setup, onComplete }: { setup: boolean; onComplete: () => void }) {
@@ -63,6 +64,29 @@ export function AuthForm({ setup, onComplete }: { setup: boolean; onComplete: ()
         {busy ? <Loader2 className="spin" size={18} /> : setup ? "create your account" : "sign in"}
         <ArrowRight size={17} />
       </button>
+      {!setup && typeof window !== "undefined" && "PublicKeyCredential" in window && (
+        <button
+          type="button"
+          className="button full"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const begin = await api<{ options: Parameters<typeof getPasskey>[0]; key: string }>("/auth/passkey/begin", {});
+              const answer = await getPasskey(begin.options);
+              await api("/auth/passkey/finish?key=" + encodeURIComponent(begin.key), answer);
+              onComplete();
+            } catch (err) {
+              setError((err as Error).message === "no passkey is registered." ? "no passkey is set up yet." : (err as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          sign in with a passkey
+        </button>
+      )}
     </form>
   );
 }

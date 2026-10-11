@@ -158,17 +158,21 @@ export function Chip({ children, on, onClick, label }: { children: ReactNode; on
 export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // onClose is usually a new function on every render; keeping it in a ref means the sheet takes focus when it opens
+  // and not again each time its parent re-renders (which pulled focus out of a field after every keystroke)
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("keydown", key);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="sheet-scrim" onClick={onClose}>

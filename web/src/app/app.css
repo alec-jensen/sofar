@@ -192,3 +192,16 @@ kbd { font: inherit; font-size: 0.8rem; padding: 2px 6px; border: 1px solid var(
 .grove-art { inline-size: 100%; block-size: auto; border-radius: 18px; }
 .grove-animate circle, .grove-animate ellipse { transition: r 0.6s ease, opacity 0.6s ease; }
 @media (prefers-reduced-motion: reduce) { .grove-animate * { transition: none !important; } }
+
+/* lists whose items hold several rows of their own */
+.stack-list li { display: grid; gap: 6px; justify-content: stretch; align-items: start; }
+.big { font-size: 2rem; font-weight: 600; margin: 4px 0; }
+.secret { display: block; padding: 10px 12px; border-radius: 10px; background: var(--card-2, rgba(127, 127, 127, 0.12)); overflow-wrap: anywhere; user-select: all; }
+progress { inline-size: 100%; }
+.bar { block-size: 6px; border-radius: 3px; background: var(--line, rgba(127, 127, 127, 0.2)); overflow: hidden; }
+.bar > span { display: block; block-size: 100%; background: var(--brand); }
+.table-wrap { overflow-x: auto; }
+.table-wrap table { border-collapse: collapse; inline-size: 100%; font-size: 0.9rem; }
+.table-wrap th, .table-wrap td { padding: 6px 8px; text-align: end; white-space: nowrap; }
+.table-wrap th[scope="row"], .table-wrap thead th:first-child { text-align: start; }
+.letter { white-space: pre-wrap; font: inherit; padding: 10px 12px; border-radius: 10px; background: var(--card-2, rgba(127, 127, 127, 0.12)); }
