@@ -1,6 +1,5 @@
 // Package backup is export, backup and restore (S17, S19.5): CSV, JSON and OFX exports, a full encrypted backup that
-// restores into an empty instance with an identical state hash, scheduled copies to a local path, WebDAV or an
-// S3-compatible store, and the wipe-all action that sits behind step-up and a typed confirmation.
+// restores into an empty instance with an identical state hash, scheduled copies to a local folder or a WebDAV share, and the wipe-all action that sits behind step-up and a typed confirmation.
 package backup
 
 import (

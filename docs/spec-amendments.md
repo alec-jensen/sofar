@@ -125,3 +125,12 @@ A-001 to A-010 were filed while writing the implementation plan (`docs/plan/engi
 - proposed change: boundary attribution applies only to schedules with an interval of 28 days or more (monthly and longer). Weekly and biweekly items count in the month they land.
 - interim behavior: as proposed, configurable (`docs/config-defaults.md`).
 - owner decision:
+
+### A-011: no S3-compatible backup target
+- status: accepted
+- date: 2026-10-11
+- spec section: S19.5 (export and portability)
+- spec says: scheduled export goes to a local path, S3-compatible storage or WebDAV.
+- finding / evidence: the S3 request signing could only be checked against the AWS documentation's canonical-request hash, not a real endpoint, and the owner does not want an S3 integration.
+- change: removed. A scheduled backup goes to a folder on the server or to a WebDAV share. The signer, its fields and its screen are gone. A schedule saved with the old kind is refused when it is next saved and reports a clear error when it runs.
+- owner decision: accepted, in chat on 2026-10-11 ("i dont want an s3 integration").

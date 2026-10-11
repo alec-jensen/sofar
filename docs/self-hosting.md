@@ -63,7 +63,7 @@ server {
 
 ## backup and restore
 
-**sofar's backup** is one file: every table you own, in one consistent snapshot, encrypted with AES-256-GCM under a key derived from your passphrase with argon2id. Settings, backup, download needs a fresh password confirmation. Or set a schedule (daily or weekly at 03:30 home time) to a folder, a WebDAV share or an S3-compatible bucket. The archive is encrypted before it leaves the server, and the schedule keeps the newest N.
+**sofar's backup** is one file: every table you own, in one consistent snapshot, encrypted with AES-256-GCM under a key derived from your passphrase with argon2id. Settings, backup, download needs a fresh password confirmation. Or set a schedule (daily or weekly at 03:30 home time) to a folder or a WebDAV share. The archive is encrypted before it leaves the server, and the schedule keeps the newest N.
 
 Not in it, by design: the login, sessions, tokens, passkeys, the job queue, the audit logs and the exchange-rate cache. They belong to one installation or are fetched again.
 
@@ -85,7 +85,7 @@ Try a restore into a scratch instance once a quarter. A backup you have not rest
 sofar seals its secrets itself. Everything else sits in Postgres as plain data, so protect the disk:
 
 1. **Encrypt the volume.** Put the Postgres data directory on an encrypted volume: LUKS or dm-crypt on Linux, FileVault or encrypted APFS on a Mac, BitLocker on Windows, or your cloud provider's encrypted disks. This covers the whole database, the logs and any backups written to the same disk.
-2. **Keep backups off the server.** Use the scheduled backup to another machine or bucket.
+2. **Keep backups off the server.** Use the scheduled backup to another machine or a WebDAV share.
 3. **Seal receipt files (optional).** `SOFAR_ENCRYPT_FILES=true` seals new receipt photos and PDFs with `SOFAR_ENCRYPTION_KEY` before they are stored. Files stored before it was on still read. Lose the key and sealed files cannot be opened.
 
 Raw bank responses are not kept, so there is no payload to seal.

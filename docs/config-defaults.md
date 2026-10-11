@@ -100,7 +100,7 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | step-up window | 5 minutes after confirming the password | S19.19 | export, backup, restore, wipe, token, passkey and SSO changes |
 | webhook retries | 1m, 5m, 30m, 2h, 12h, then failed (6 attempts), replayable by hand | S19.18 | |
 | assistant | off; aggregates only; no external calls | S19.17 | the owner supplies the model endpoint and widens the scope |
-| scheduled backup | off; daily at 03:30 home time; keep 7 | S17 | a weekly plan runs Sundays; the passphrase and storage secrets are sealed |
+| scheduled backup | off; daily at 03:30 home time; keep 7 | S17 | a folder or a webdav share; a weekly plan runs Sundays; the passphrase and the webdav password are sealed |
 | backup passphrase | at least 8 characters | S17 | argon2id (3 passes, 64 MiB) then AES-256-GCM |
 | receipt file encryption | off (SOFAR_ENCRYPT_FILES=true to turn on) | S19.19 | new files only; plain files still read; needs SOFAR_ENCRYPTION_KEY kept safe |
 | wipe confirmation | the typed phrase "wipe everything" plus a fresh password confirmation | S17 | the only action that asks before deleting |

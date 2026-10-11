@@ -3,9 +3,6 @@ package backup
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -18,18 +15,14 @@ import (
 	"time"
 )
 
-// Target is where a scheduled backup goes. Secrets in it are sealed before it is stored.
+// Target is where a scheduled backup goes: a folder on this server, or a WebDAV share. Secrets in it are sealed
+// before it is stored.
 type Target struct {
-	Kind         string `json:"kind"` // local | webdav | s3
+	Kind         string `json:"kind"` // local | webdav
 	Path         string `json:"path,omitempty"`
-	URL          string `json:"url,omitempty"` // webdav collection, or an s3 endpoint
+	URL          string `json:"url,omitempty"` // the webdav collection
 	Username     string `json:"username,omitempty"`
 	Password     string `json:"password,omitempty"`
-	Bucket       string `json:"bucket,omitempty"`
-	Region       string `json:"region,omitempty"`
-	AccessKey    string `json:"access_key,omitempty"`
-	SecretKey    string `json:"secret_key,omitempty"`
-	Prefix       string `json:"prefix,omitempty"`
 	AllowPrivate bool   `json:"allow_private,omitempty"`
 }
 
@@ -45,16 +38,8 @@ func (t Target) Validate() error {
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return errors.New("give the webdav address as a full web address")
 		}
-	case "s3":
-		u, err := url.Parse(t.URL)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-			return errors.New("give the storage endpoint as a full web address")
-		}
-		if t.Bucket == "" || t.AccessKey == "" || t.SecretKey == "" {
-			return errors.New("a bucket, an access key and a secret key are needed")
-		}
 	default:
-		return errors.New("choose a folder, webdav or s3-compatible storage")
+		return errors.New("choose a folder or webdav")
 	}
 	return nil
 }
@@ -83,29 +68,6 @@ func Put(ctx context.Context, cl Client, t Target, name string, data []byte, kee
 		}
 		req.Header.Set("Content-Type", "application/octet-stream")
 		return do(cl(t.AllowPrivate), req, "webdav")
-	case "s3":
-		key := strings.Trim(t.Prefix, "/")
-		if key != "" {
-			key += "/"
-		}
-		key += name
-		u, err := url.Parse(strings.TrimRight(t.URL, "/") + "/" + t.Bucket + "/" + key)
-		if err != nil {
-			return err
-		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), bytes.NewReader(data))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("Content-Type", "application/octet-stream")
-		sum := sha256.Sum256(data)
-		req.Header.Set("x-amz-content-sha256", hex.EncodeToString(sum[:]))
-		region := t.Region
-		if region == "" {
-			region = "us-east-1"
-		}
-		SignV4(req, t.AccessKey, t.SecretKey, region, "s3", hex.EncodeToString(sum[:]), now)
-		return do(cl(t.AllowPrivate), req, "s3")
 	}
 	return errors.New("unknown target")
 }
@@ -145,58 +107,4 @@ func putLocal(t Target, name string, data []byte, keep int) error {
 		}
 	}
 	return nil
-}
-
-func hmacSHA(key []byte, s string) []byte {
-	m := hmac.New(sha256.New, key)
-	m.Write([]byte(s))
-	return m.Sum(nil)
-}
-
-func escapePath(p string) string {
-	parts := strings.Split(p, "/")
-	for i, s := range parts {
-		parts[i] = strings.ReplaceAll(url.PathEscape(s), "+", "%2B")
-	}
-	return strings.Join(parts, "/")
-}
-
-// SignV4 signs req with AWS Signature Version 4, over the host, every x-amz-* header and the content type that are set.
-// payloadHash is the hex sha256 of the body.
-func SignV4(req *http.Request, accessKey, secretKey, region, service, payloadHash string, now time.Time) {
-	now = now.UTC()
-	amz := now.Format("20060102T150405Z")
-	day := now.Format("20060102")
-	req.Header.Set("x-amz-date", amz)
-	host := req.URL.Host
-	signed := map[string]string{"host": host}
-	for k, v := range req.Header {
-		lk := strings.ToLower(k)
-		if strings.HasPrefix(lk, "x-amz-") || lk == "content-type" || lk == "range" {
-			signed[lk] = strings.TrimSpace(v[0])
-		}
-	}
-	var names []string
-	for k := range signed {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	var canonHeaders strings.Builder
-	for _, k := range names {
-		canonHeaders.WriteString(k + ":" + signed[k] + "\n")
-	}
-	path := escapePath(req.URL.Path)
-	if req.URL.Path == "" {
-		path = "/"
-	}
-	canon := strings.Join([]string{req.Method, path, req.URL.RawQuery, canonHeaders.String(), strings.Join(names, ";"), payloadHash}, "\n")
-	scope := day + "/" + region + "/" + service + "/aws4_request"
-	ch := sha256.Sum256([]byte(canon))
-	toSign := "AWS4-HMAC-SHA256\n" + amz + "\n" + scope + "\n" + hex.EncodeToString(ch[:])
-	k := hmacSHA([]byte("AWS4"+secretKey), day)
-	k = hmacSHA(k, region)
-	k = hmacSHA(k, service)
-	k = hmacSHA(k, "aws4_request")
-	sig := hex.EncodeToString(hmacSHA(k, toSign))
-	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+accessKey+"/"+scope+", SignedHeaders="+strings.Join(names, ";")+", Signature="+sig)
 }

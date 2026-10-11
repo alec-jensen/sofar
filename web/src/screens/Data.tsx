@@ -91,9 +91,6 @@ type Schedule = {
   path?: string;
   url?: string;
   username?: string;
-  bucket?: string;
-  region?: string;
-  prefix?: string;
   allow_private: boolean;
   secret_set: boolean;
   last_run?: string;
@@ -105,11 +102,11 @@ function ScheduleCard() {
   const res = useResource<Schedule>("/backup/schedule");
   const run = useStepUp();
   const toast = useToast();
-  const [f, setF] = useState({ enabled: false, every: "daily", keep: "7", passphrase: "", kind: "local", path: "", url: "", username: "", password: "", bucket: "", region: "", prefix: "", access_key: "", secret_key: "", allow_private: false });
+  const [f, setF] = useState({ enabled: false, every: "daily", keep: "7", passphrase: "", kind: "local", path: "", url: "", username: "", password: "", allow_private: false });
   const [err, setErr] = useState("");
   useEffect(() => {
     const d = res.data;
-    if (d) setF((x) => ({ ...x, enabled: d.enabled, every: d.every || "daily", keep: String(d.keep || 7), kind: d.kind || "local", path: d.path ?? "", url: d.url ?? "", username: d.username ?? "", bucket: d.bucket ?? "", region: d.region ?? "", prefix: d.prefix ?? "", allow_private: d.allow_private }));
+    if (d) setF((x) => ({ ...x, enabled: d.enabled, every: d.every || "daily", keep: String(d.keep || 7), kind: d.kind || "local", path: d.path ?? "", url: d.url ?? "", username: d.username ?? "", allow_private: d.allow_private }));
   }, [res.data]);
   const set = (k: keyof typeof f, v: string | boolean) => setF({ ...f, [k]: v });
   return (
@@ -128,10 +125,10 @@ function ScheduleCard() {
                     every: f.every,
                     keep: Number(f.keep),
                     passphrase: f.passphrase,
-                    target: { kind: f.kind, path: f.path, url: f.url, username: f.username, password: f.password, bucket: f.bucket, region: f.region, prefix: f.prefix, access_key: f.access_key, secret_key: f.secret_key, allow_private: f.allow_private },
+                    target: { kind: f.kind, path: f.path, url: f.url, username: f.username, password: f.password, allow_private: f.allow_private },
                   }),
                 );
-                setF({ ...f, passphrase: "", password: "", secret_key: "" });
+                setF({ ...f, passphrase: "", password: "" });
                 toast("saved");
                 bump();
               } catch (x) {
@@ -165,7 +162,6 @@ function ScheduleCard() {
               <select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
                 <option value="local">a folder on this server</option>
                 <option value="webdav">a webdav share</option>
-                <option value="s3">s3-compatible storage</option>
               </select>
             </label>
             {f.kind === "local" && (
@@ -176,7 +172,7 @@ function ScheduleCard() {
             )}
             {f.kind !== "local" && (
               <label className="field">
-                {f.kind === "webdav" ? "webdav address" : "storage endpoint"}
+                webdav address
                 <input type="url" value={f.url} onChange={(e) => set("url", e.target.value)} placeholder="https://" />
               </label>
             )}
@@ -191,34 +187,6 @@ function ScheduleCard() {
                   <input type="password" autoComplete="off" value={f.password} onChange={(e) => set("password", e.target.value)} />
                 </label>
               </div>
-            )}
-            {f.kind === "s3" && (
-              <>
-                <div className="row">
-                  <label className="field grow">
-                    bucket
-                    <input value={f.bucket} onChange={(e) => set("bucket", e.target.value)} />
-                  </label>
-                  <label className="field grow">
-                    region
-                    <input value={f.region} onChange={(e) => set("region", e.target.value)} placeholder="us-east-1" />
-                  </label>
-                </div>
-                <label className="field">
-                  folder inside the bucket
-                  <input value={f.prefix} onChange={(e) => set("prefix", e.target.value)} />
-                </label>
-                <div className="row">
-                  <label className="field grow">
-                    access key
-                    <input value={f.access_key} onChange={(e) => set("access_key", e.target.value)} autoComplete="off" />
-                  </label>
-                  <label className="field grow">
-                    secret key {d.secret_set && <span className="muted">(saved)</span>}
-                    <input type="password" value={f.secret_key} onChange={(e) => set("secret_key", e.target.value)} autoComplete="off" />
-                  </label>
-                </div>
-              </>
             )}
             {f.kind !== "local" && (
               <label className="check">

@@ -1061,7 +1061,7 @@ There is no v1 cutoff. Everything below is built. Each system obeys section 0: a
 
 - **Import** CSV, OFX, QFX and QIF. Column-mapping presets are saved per institution. Imports dedupe against existing transactions by fingerprint, show a dry-run preview, and each batch is undoable.
 - **Migration importers** for other budgeting apps, with a category-mapping wizard.
-- **Export** CSV, JSON and OFX. **Full backup:** an encrypted archive of the ledger, events, rules and model snapshots. Restore from it. Scheduled export to a local path, S3-compatible storage or WebDAV.
+- **Export** CSV, JSON and OFX. **Full backup:** an encrypted archive of the ledger, events, rules and model snapshots. Restore from it. Scheduled export to a local path or WebDAV.
 - **Tax export:** a year-end report by category and tag.
 
 ### 19.6 Splits, tags, receipts and itemization

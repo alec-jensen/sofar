@@ -73,9 +73,6 @@ type View struct {
 	Path          string    `json:"path,omitempty"`
 	URL           string    `json:"url,omitempty"`
 	Username      string    `json:"username,omitempty"`
-	Bucket        string    `json:"bucket,omitempty"`
-	Region        string    `json:"region,omitempty"`
-	Prefix        string    `json:"prefix,omitempty"`
 	AllowPrivate  bool      `json:"allow_private"`
 	SecretSet     bool      `json:"secret_set"`
 	LastRun       time.Time `json:"last_run,omitempty"`
@@ -113,7 +110,7 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 	}
 	t := sc.Target
 	return View{Enabled: sc.Enabled, Every: sc.Every, Keep: sc.Keep, PassphraseSet: sc.Passphrase != "", Kind: t.Kind, Path: t.Path, URL: t.URL, Username: t.Username,
-		Bucket: t.Bucket, Region: t.Region, Prefix: t.Prefix, AllowPrivate: t.AllowPrivate, SecretSet: t.Password != "" || t.SecretKey != "",
+		AllowPrivate: t.AllowPrivate, SecretSet: t.Password != "",
 		LastRun: sc.LastRun, LastOK: sc.LastOK, LastNote: sc.LastNote}, nil
 }
 
@@ -152,7 +149,6 @@ func (s *Service) Set(ctx context.Context, in Schedule) (View, error) {
 		return s.Box.Seal(newV)
 	}
 	in.Target.Password = seal(in.Target.Password, old.Target.Password)
-	in.Target.SecretKey = seal(in.Target.SecretKey, old.Target.SecretKey)
 	in.LastRun, in.LastOK, in.LastNote = old.LastRun, old.LastOK, old.LastNote
 	if err = s.save(ctx, in); err != nil {
 		return View{}, err
@@ -178,10 +174,7 @@ func (s *Service) Run(ctx context.Context) (View, error) {
 			return
 		}
 		t := sc.Target
-		if t.Password, err = unsealOpt(s.Box, t.Password); err == nil {
-			t.SecretKey, err = unsealOpt(s.Box, t.SecretKey)
-		}
-		if err != nil {
+		if t.Password, err = unsealOpt(s.Box, t.Password); err != nil {
 			note = "a saved secret could not be read. save it again"
 			return
 		}
