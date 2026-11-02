@@ -88,7 +88,7 @@ export default function Split({ txn, groups, onDone }: { txn: Txn; groups: Categ
           {err}
         </p>
       )}
-      <button className="button button-primary" disabled={left !== 0 || parts.some((p) => !p.category_id || !toCents(p.amount))}>
+      <button className="button primary" disabled={left !== 0 || parts.some((p) => !p.category_id || !toCents(p.amount))}>
         save the split
       </button>
     </form>

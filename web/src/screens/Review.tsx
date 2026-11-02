@@ -1,7 +1,9 @@
 import { PLAY } from "../play/copy";
 import { Celebrate } from "../play/Celebrate";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCheck } from "lucide-react";
+import { navigate } from "../app/router";
+import { Merchant, dateLabel } from "./TxRow";
 import { useSwipeCard } from "../useSwipeCard";
 import { useResource } from "../data/useResource";
 import { newKey, post, type CategoryGroup, type QueueItem } from "../data/client";
@@ -38,11 +40,11 @@ export function Picker({ open, onClose, groups, current, waiting, onPick }: { op
   return (
     <Sheet title={category ? "how widely should it learn?" : "which category?"} open={open} onClose={onClose}>
       {!category ? (
-        <div className="stack">
+        <>
           {spending.map((g) => (
-            <div key={g.id} className="stack">
-              <p className="muted">{g.name}</p>
-              <div className="chips">
+            <div key={g.id}>
+              <span className="design-sheet-label">{g.name}</span>
+              <div className="design-sheet-chips">
                 {g.categories.map((c) => (
                   <Chip key={c.id} on={c.id === current} onClick={() => setCategory(c.id)}>
                     {c.name}
@@ -51,86 +53,30 @@ export function Picker({ open, onClose, groups, current, waiting, onPick }: { op
               </div>
             </div>
           ))}
-        </div>
+        </>
       ) : (
-        <div className="stack">
-          <p>{CATEGORY_LABEL(category, groups)}</p>
-          <div className="chips" role="radiogroup" aria-label="scope">
+        <>
+          <span className="design-sheet-label">{CATEGORY_LABEL(category, groups)}</span>
+          <div className="design-sheet-chips" role="radiogroup" aria-label="scope">
             {SCOPES.map((s) => (
               <Chip key={s.id} on={scope === s.id} onClick={() => setScope(s.id)} label={`${s.label}: ${s.hint}`}>
                 {s.label}
               </Chip>
             ))}
           </div>
-          <p className="muted">
+          <p className="design-sheet-help">
             {SCOPES.find((s) => s.id === scope)?.hint}
             {scope !== "this_time" && waiting > 0 ? `. ${waiting} more waiting from this merchant will follow.` : ""}
           </p>
-          <div className="row">
-            <button className="text-button" onClick={() => setCategory("")}>
-              back
-            </button>
-            <button className="button button-primary" onClick={() => onPick(category, scope)}>
-              save
-            </button>
+          <button className="design-sheet-save" data-h="success" onClick={() => onPick(category, scope)}>
+            save
+          </button>
+          <div className="design-sheet-extras">
+            <button onClick={() => setCategory("")}>back</button>
           </div>
-        </div>
+        </>
       )}
     </Sheet>
-  );
-}
-
-function Card({ item, groups, waiting, onConfirm, onChange }: { item: QueueItem; groups: CategoryGroup[]; waiting: number; onConfirm: () => void; onChange: () => void }) {
-  const t = item.transaction;
-  const sg = item.suggestion;
-  const swipe = useSwipeCard(t.id, () => (onConfirm(), true), onChange, !!sg);
-  return (
-    <div
-      className="swipe-card"
-      data-testid="review-card"
-      {...swipe.handlers}
-      style={{ ...swipe.style, transform: "translateX(var(--swipe-x)) rotate(var(--swipe-rotation))", transition: swipe.phase === "drag" ? "none" : "transform 0.2s" }}
-    >
-      <div className="row">
-        <span className="swipe-merchant">{item.group_key || t.description}</span>
-        <span className="swipe-amount">
-          <Money cents={t.amount} exact />
-        </span>
-      </div>
-      <p className="muted">
-        {t.date}
-        {t.pending ? " · pending" : ""}
-      </p>
-      {sg ? (
-        <div className="stack">
-          <p>
-            <b>{CATEGORY_LABEL(sg.category, groups)}</b>
-          </p>
-          <p className="reason">{sg.reason || `suggested by ${sg.source}`}</p>
-          {sg.alternatives.length > 0 && (
-            <div className="chips" aria-label="other guesses">
-              {sg.alternatives.slice(0, 3).map((a) => (
-                <span key={a.category} className="muted">
-                  {CATEGORY_LABEL(a.category, groups)}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <p className="reason">{item.audit ? "the suggestion is hidden on purpose, so you decide on your own." : "no guess yet. pick a category and sofar will remember."}</p>
-      )}
-      {sg && sg.flags.length > 0 && (
-        <div className="chips">
-          {sg.flags.map((f) => (
-            <span className="flag" key={f}>
-              {FLAG_TEXT[f] ?? f}
-            </span>
-          ))}
-        </div>
-      )}
-      {waiting > 0 && <p className="muted">{waiting} more from this merchant are waiting</p>}
-    </div>
   );
 }
 
@@ -140,11 +86,14 @@ export default function Review() {
   const toast = useToast();
   const { decided, decide, undo, error } = useDecisions();
   const [picker, setPicker] = useState(false);
+  const [skipped, setSkipped] = useState(0);
   const shown = useRef(Date.now());
   const [outliers, setOutliers] = useState<string[]>([]);
   const groups = cats.data?.groups ?? [];
 
-  const items = useMemo(() => (queue.data?.items ?? []).filter((i) => !decided.has(i.transaction.id)), [queue.data, decided]);
+  const open = useMemo(() => (queue.data?.items ?? []).filter((i) => !decided.has(i.transaction.id)), [queue.data, decided]);
+  // "skip for now" sends the card to the back of the line; nothing is decided
+  const items = useMemo(() => (open.length > 1 ? [...open.slice(skipped % open.length), ...open.slice(0, skipped % open.length)] : open), [open, skipped]);
   const current = items[0];
   useEffect(() => {
     shown.current = Date.now();
@@ -178,54 +127,160 @@ export default function Review() {
     bump();
   };
 
-  // keyboard shortcuts on desktop: right confirms, left changes, b batches
+  // swipe right confirms, swipe left changes; a quick flick counts, the card follows the finger and leaves with momentum
+  const sg = current?.suggestion;
+  const swipe = useSwipeCard(
+    current?.transaction.id ?? "",
+    () => {
+      if (!sg) {
+        setPicker(true);
+        return false;
+      }
+      confirm();
+      return true;
+    },
+    () => setPicker(true),
+    !!sg,
+    picker,
+  );
+
+  // keyboard shortcuts on desktop: right confirms, left changes
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if (e.repeat || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
       if ((e.target as HTMLElement).closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
-      if (e.key === "ArrowRight") confirm();
-      else if (e.key === "ArrowLeft") setPicker(true);
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault();
+      if (e.key === "ArrowRight") swipe.confirm(true);
+      else setPicker(true);
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   });
 
+  const t = current?.transaction;
+  const total = Math.max(queue.data?.total ?? items.length, items.length);
+  const position = Math.max(1, total - items.length + 1);
   return (
     <section className="page" aria-label="review">
-      <header className="page-head">
-        <h1>review</h1>
-        <span className="muted">{items.length ? `${items.length} to go` : ""}</span>
-      </header>
+      <div className="page-heading">
+        <div>
+          <h1>review</h1>
+        </div>
+      </div>
       {error && (
         <p className="state state-error" role="alert">
           {error}
         </p>
       )}
       <Async res={queue}>
-        {() =>
-          current ? (
-            <div className="deck">
-              <Card item={current} groups={groups} waiting={sameMerchant.length} onConfirm={confirm} onChange={() => setPicker(true)} />
-              <div className="swipe-actions">
-                <button className="button" onClick={() => setPicker(true)}>
-                  <Pencil size={16} aria-hidden="true" /> change
-                </button>
-                <button className="button button-primary" onClick={confirm} disabled={!current.suggestion}>
-                  <Check size={16} aria-hidden="true" /> confirm
-                </button>
-              </div>
-              {sameMerchant.length > 0 && current.suggestion && (
-                <button className="text-button" onClick={batch}>
-                  confirm all {sameMerchant.length + 1} from {current.group_key}
-                </button>
+        {() => (
+          <div className="review-layout">
+            <section className="review-main">
+              {current && t ? (
+                <>
+                  <div className="review-progress">
+                    <span>{items.length} left</span>
+                    <span>
+                      transaction {position} of {total}
+                    </span>
+                  </div>
+                  <div className="review-progress-track">
+                    <span style={{ width: `${(position / Math.max(1, total)) * 100}%` }} />
+                  </div>
+                  <div className="review-card-stage" style={swipe.style}>
+                    <div className="review-drag-tint review-drag-confirm" style={{ opacity: Math.min(0.45, Math.max(0, swipe.x / 70) * 0.45) }} />
+                    <div className="review-drag-tint review-drag-change" style={{ opacity: Math.min(0.5, Math.max(0, -swipe.x / 70) * 0.5) }} />
+                    <span className="review-drag-cue review-drag-cue-confirm" aria-hidden="true" style={{ opacity: Math.max(0, Math.min(1, swipe.x / 70)), transform: `scale(${swipe.x > 90 ? 1.12 : 0.8})` }}>
+                      confirm ✓
+                    </span>
+                    <span className="review-drag-cue review-drag-cue-change" aria-hidden="true" style={{ opacity: Math.max(0, Math.min(1, -swipe.x / 70)), transform: `scale(${swipe.x < -90 ? 1.12 : 0.8})` }}>
+                      change ←
+                    </span>
+                    <div className="review-card card" data-testid="review-card" data-phase={swipe.phase} {...swipe.handlers}>
+                      <div className="review-kind">{t.pending ? "pending transaction" : "new transaction"}</div>
+                      <Merchant name={(t.payee || current.group_key || t.description).toLowerCase()} />
+                      <h2>{(t.payee || current.group_key || t.description).toLowerCase()}</h2>
+                      <div className="review-amount">
+                        <Money cents={t.amount} exact />
+                      </div>
+                      <div className="review-card-meta">
+                        <span>{dateLabel(t.date)}</span>
+                        {t.pending && <span>· pending</span>}
+                      </div>
+                      <p>{sg ? "looks like this belongs in…" : "no guess yet. pick a category and sofar will remember."}</p>
+                      {sg ? (
+                        <div className="review-suggestion">
+                          <span>we think it’s</span>
+                          <strong>{CATEGORY_LABEL(sg.category, groups)}</strong>
+                          <small>{(sg.reason || `suggested by ${sg.source}`).replace(/(?<=[a-z])_(?=[a-z])/g, " ")}</small>
+                        </div>
+                      ) : (
+                        <div className="review-suggestion">
+                          <span>no suggestion</span>
+                          <strong>pick one</strong>
+                          <small>{current.audit ? "the suggestion is hidden on purpose, so you decide on your own." : "you can change this"}</small>
+                        </div>
+                      )}
+                      {sg && sg.alternatives.length > 0 && (
+                        <p className="review-alternatives" aria-label="other guesses">
+                          {sg.alternatives.slice(0, 3).map((a) => CATEGORY_LABEL(a.category, groups)).join(" · ")}
+                        </p>
+                      )}
+                      {sg && sg.flags.length > 0 && (
+                        <div className="review-chips">
+                          {sg.flags.map((f) => (
+                            <span className="flag" key={f}>
+                              {FLAG_TEXT[f] ?? f}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {sameMerchant.length > 0 && <p className="review-note">{sameMerchant.length} more from this merchant are waiting</p>}
+                      {sameMerchant.length > 0 && sg && (
+                        <button className="text-button review-batch" onClick={batch} data-h="tap">
+                          confirm all {sameMerchant.length + 1} from {(t.payee || current.group_key || t.description).toLowerCase()}
+                        </button>
+                      )}
+                      {items.length > 1 && (
+                        <button className="review-skip" onClick={() => setSkipped((n) => n + 1)} type="button">
+                          skip for now
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                      <div className="swipe-hint">swipe left to change · swipe right to confirm</div>
+                    </div>
+                  </div>
+                  <div className="review-actions">
+                    <button className="button" data-h="sheet" onClick={() => setPicker(true)}>
+                      <ArrowLeft size={17} aria-hidden="true" />
+                      change category
+                    </button>
+                    <button className="button primary" data-h="success" onClick={() => swipe.confirm(true)} disabled={!sg}>
+                      <Check size={17} aria-hidden="true" />
+                      confirm
+                    </button>
+                  </div>
+                  {outliers.length > 0 && <p className="footnote">{outliers.length} from that merchant were left for you because the amount looks unusual.</p>}
+                </>
+              ) : (
+                <Celebrate>
+                  <div className="card empty">
+                    <span className="empty-icon">
+                      <CheckCheck size={33} aria-hidden="true" />
+                    </span>
+                    <h2>all caught up</h2>
+                    <p>{PLAY.caughtUp}</p>
+                    <button className="button" onClick={() => navigate("home")}>
+                      back to your overview
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </Celebrate>
               )}
-              {outliers.length > 0 && <p className="muted">{outliers.length} from that merchant were left for you because the amount looks unusual.</p>}
-            </div>
-          ) : (
-            <Celebrate>
-              <Empty title="all caught up">{PLAY.caughtUp}</Empty>
-            </Celebrate>
-          )
-        }
+            </section>
+          </div>
+        )}
       </Async>
       <Picker open={picker} onClose={() => setPicker(false)} groups={groups} current={current?.suggestion?.category} waiting={sameMerchant.length} onPick={pick} />
     </section>

@@ -3,6 +3,8 @@ import { useResource } from "../data/useResource";
 import { post, patch, del, type CategoryGroup, type Txn } from "../data/client";
 import { bump } from "../data/sync";
 import Split from "./Split";
+import { ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
+import { TxRow } from "./TxRow";
 import { Async, CATEGORY_LABEL, Card, Chip, Empty, Money, Page, Sheet, Status, useToast } from "../app/ui";
 
 // ---- bills and subscriptions ----
@@ -211,43 +213,60 @@ export function Accounts() {
               {msg}
             </p>
           )}
-          <button className="button button-primary" disabled={!token}>
+          <button className="button primary" disabled={!token}>
             connect
           </button>
         </form>
       </Card>
-      <Card title="accounts">
+      <div className="account-group">
+        <div className="account-group-heading">
+          <h2>accounts</h2>
+        </div>
         <Async res={accts} empty={(a) => a.items.length === 0 && "no accounts yet"}>
           {(a) => (
-            <ul className="list">
-              {a.items.map((x) => (
-                <li key={x.id}>
-                  <div className="grow">
-                    <b>{x.display_name || x.name}</b>
-                    <p className="muted">
-                      {x.institution} {x.mask && `· ${x.mask}`}
-                    </p>
-                  </div>
-                  <select
-                    aria-label={`what ${x.display_name || x.name} is`}
-                    value={x.kind}
-                    onChange={async (e) => {
-                      await patch(`/accounts/${x.id}`, { kind: e.target.value });
-                      bump();
-                    }}
-                  >
-                    {KINDS.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.label}
-                      </option>
-                    ))}
-                  </select>
-                </li>
-              ))}
-            </ul>
+            <div className="account-grid">
+              {a.items.map((x) => {
+                const name = x.display_name || x.name;
+                return (
+                  <section className="card account-card" key={x.id} aria-label={name}>
+                    <div className="account-card-header">
+                      <span className={`bank-logo bank-${(name.charCodeAt(0) || 0) % 3}`}>{name.charAt(0).toLowerCase()}</span>
+                      <span className="account-card-heading">
+                        <strong>{name}</strong>
+                        <small>
+                          {x.institution} {x.mask && `· •••• ${x.mask}`}
+                        </small>
+                      </span>
+                      <span className={`pill ${x.kind === "budget" ? "income" : "pending"}`}>{KINDS.find((k) => k.id === x.kind)?.label ?? x.kind}</span>
+                    </div>
+                    <label className="account-rename">
+                      <span>what it is</span>
+                      <select
+                        aria-label={`what ${name} is`}
+                        value={x.kind}
+                        onChange={async (e) => {
+                          await patch(`/accounts/${x.id}`, { kind: e.target.value });
+                          bump();
+                        }}
+                      >
+                        {KINDS.map((k) => (
+                          <option key={k.id} value={k.id}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </section>
+                );
+              })}
+            </div>
           )}
         </Async>
-      </Card>
+      </div>
+      <div className="info-box">
+        <ShieldCheck size={21} aria-hidden="true" />
+        <span>your bank login stays with simplefin. sofar gets read-only access and can’t move money.</span>
+      </div>
     </Page>
   );
 }
@@ -367,7 +386,7 @@ export function Rules() {
           )}
           <div className="row">
             <button
-              className="button button-primary"
+              className="button primary"
               disabled={!merchant || !category}
               onClick={async () => {
                 await post("/rules", draft);
@@ -413,48 +432,80 @@ export function Activity() {
   const list = useResource<TxnList>(`/transactions?month=${month}`);
   const cats = useResource<{ groups: CategoryGroup[] }>("/categories");
   const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "review" | "pending">("all");
   const [open, setOpen] = useState<Txn | null>(null);
   const groups = cats.data?.groups ?? [];
-  const shown = (list.data?.items ?? []).filter((t) => !q || (t.description + " " + t.payee + " " + t.note).toLowerCase().includes(q.toLowerCase()));
+  const shown = (list.data?.items ?? [])
+    .filter((t) => !q || (t.description + " " + t.payee + " " + t.note).toLowerCase().includes(q.toLowerCase()))
+    .filter((t) => (filter === "review" ? !t.reviewed : filter === "pending" ? t.pending : true));
   const shift = (n: number) => {
     const [y, m] = month.split("-").map(Number);
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     setMonth(d.toISOString().slice(0, 7));
   };
+  const monthName = (ym: string) => {
+    const [y, m] = ym.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", { month: "long", year: y === new Date().getFullYear() ? undefined : "numeric", timeZone: "UTC" }).toLowerCase();
+  };
+  const days = Array.from(new Set(shown.map((t) => t.date)));
+  const dayName = (date: string) =>
+    date === new Date().toLocaleDateString("en-CA")
+      ? "today"
+      : date === new Date(Date.now() - 86400000).toLocaleDateString("en-CA")
+        ? "yesterday"
+        : new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toLowerCase();
   return (
-    <Page title="activity">
-      <div className="row">
-        <button className="button" onClick={() => shift(-1)} aria-label="earlier month">
-          ‹
-        </button>
-        <b>{month}</b>
-        <button className="button" onClick={() => shift(1)} aria-label="later month">
-          ›
-        </button>
-      </div>
-      <input type="search" placeholder="search" aria-label="search transactions" value={q} onChange={(e) => setQ(e.target.value)} />
-      <Async res={list} empty={() => shown.length === 0 && "no transactions found"}>
-        {() => (
-          <ul className="list">
-            {shown.map((t) => (
-              <li key={t.id}>
-                <button className="text-button grow" style={{ textAlign: "start" }} onClick={() => setOpen(t)}>
-                  <b>{t.payee || t.description}</b>
-                  <span className="muted">
-                    {" "}
-                    {t.date} · {CATEGORY_LABEL(t.category_id, groups)}
-                    {t.reviewed ? "" : " · to review"}
-                    {t.pending ? " · pending" : ""}
-                  </span>
-                </button>
-                <b>
-                  <Money cents={t.amount} exact />
-                </b>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Async>
+    <Page title="history">
+      <section className="transaction-page">
+        <div className="table-toolbar">
+          <div className="search-field">
+            <input type="search" placeholder="search trader joe's, gas, 54…" aria-label="search transactions" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+        <div className="history-chips" role="group" aria-label="transaction filters">
+          {(
+            [
+              ["all", "all"],
+              ["review", "needs review"],
+              ["pending", "pending"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} data-h="tick" className={filter === id ? "active" : ""} onClick={() => setFilter(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="month-picker" style={{ marginTop: 9 }}>
+          <button type="button" aria-label="earlier month" data-h="tick" onClick={() => shift(-1)}>
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+          <span>{monthName(month)}</span>
+          <button type="button" aria-label="later month" data-h="tick" onClick={() => shift(1)}>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <Async res={list} empty={() => shown.length === 0 && "no transactions found"}>
+          {() => (
+            <>
+              <p className="history-summary">
+                {shown.length} {shown.length === 1 ? "transaction" : "transactions"}
+              </p>
+              {days.map((date) => (
+                <div className="history-day" key={date}>
+                  <h2>{dayName(date)}</h2>
+                  <div className="history-day-card">
+                    {shown
+                      .filter((t) => t.date === date)
+                      .map((t) => (
+                        <TxRow key={t.id} t={t} groups={groups} onOpen={setOpen} />
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+        </Async>
+      </section>
       <Detail txn={open} groups={groups} onClose={() => setOpen(null)} />
     </Page>
   );

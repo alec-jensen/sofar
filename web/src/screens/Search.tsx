@@ -128,7 +128,7 @@ export default function Search({ initial = "" }: { initial?: string }) {
         }}
       >
         <input type="search" className="grow" aria-label="search transactions" placeholder="search" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-        <button className="button button-primary" disabled={busy}>
+        <button className="button primary" disabled={busy}>
           search
         </button>
       </form>
@@ -258,7 +258,7 @@ export default function Search({ initial = "" }: { initial?: string }) {
             </select>
           )}
           {(action === "add_tags" || action === "remove_tags") && <input aria-label="tags, separated by commas" placeholder="trip, tax" value={tag} onChange={(e) => setTag(e.target.value)} />}
-          <button className="button button-primary" disabled={needsValue} onClick={() => void ask()}>
+          <button className="button primary" disabled={needsValue} onClick={() => void ask()}>
             preview
           </button>
           <button className="text-button" onClick={() => setPicked(new Set())}>
@@ -274,7 +274,7 @@ export default function Search({ initial = "" }: { initial?: string }) {
               this changes {preview.changed} {preview.changed === 1 ? "transaction" : "transactions"}
               {preview.skipped > 0 ? ` (${preview.skipped} already that way or not eligible)` : ""}. you can undo it right after.
             </p>
-            <button className="button button-primary" onClick={() => void apply()}>
+            <button className="button primary" onClick={() => void apply()}>
               apply
             </button>
             <button className="text-button" onClick={() => setPreview(null)}>
@@ -304,7 +304,7 @@ export default function Search({ initial = "" }: { initial?: string }) {
               <option value="view">a view on home</option>
             </select>
           </label>
-          <button className="button button-primary" disabled={!saveName.trim()}>
+          <button className="button primary" disabled={!saveName.trim()}>
             save
           </button>
         </form>

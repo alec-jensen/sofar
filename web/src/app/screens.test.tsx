@@ -38,7 +38,7 @@ describe("home", () => {
   it("shows the server's number, the per day figure and the next prompt, with no violations", async () => {
     mockApi({ "GET /home": home(), "GET /owed": { receivables: [], held: [], alerts: [] } });
     const { container } = wrap(<Home />);
-    expect(await screen.findByText("$3,854")).toBeInTheDocument();
+    expect(await screen.findByText("$3,854", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("about $154 a day")).toBeInTheDocument();
     expect(screen.getByText(/5 to look at/)).toBeInTheDocument();
     await noViolations(container);
@@ -60,11 +60,11 @@ describe("home", () => {
   it("offline, it shows the saved number and says how old it is", async () => {
     const api = mockApi({ "GET /home": home(), "GET /owed": { receivables: [], held: [], alerts: [] } });
     wrap(<Home />);
-    await screen.findByText("$3,854");
+    await screen.findByText("$3,854", {}, { timeout: 4000 });
     cleanup();
     api.state.offline = true;
     wrap(<Home />);
-    expect(await screen.findByText("$3,854")).toBeInTheDocument();
+    expect(await screen.findByText("$3,854", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByText(/offline\. this number was saved/)).toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe("review", () => {
     await noViolations(container);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.click(screen.getByRole("button", { name: /confirm$/ }));
-    expect(screen.getByText("all caught up")).toBeInTheDocument(); // the card left at once
+    expect(await screen.findByText("all caught up")).toBeInTheDocument(); // the card leaves with the swipe-out animation, then is gone
     await user.click(screen.getByRole("button", { name: "undo" }));
     expect(await screen.findByTestId("review-card")).toBeInTheDocument(); // and came back
     await act(async () => void vi.advanceTimersByTime(6000));

@@ -62,7 +62,7 @@ export default function Dashboard() {
                 ))}
               </ul>
               <button
-                className="button button-primary"
+                className="button primary"
                 onClick={async () => {
                   await put("/dashboard", { cards });
                   toast("saved");

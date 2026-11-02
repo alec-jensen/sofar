@@ -32,7 +32,7 @@ function ShownOnce({ title, secret, onDone }: { title: string; secret: string; o
         <button className="button" onClick={() => navigator.clipboard?.writeText(secret).catch(() => {})}>
           copy
         </button>
-        <button className="button button-primary" onClick={onDone}>
+        <button className="button primary" onClick={onDone}>
           i have it
         </button>
       </div>
@@ -118,7 +118,7 @@ function Tokens() {
             {err}
           </p>
         )}
-        <button className="button button-primary" disabled={!name.trim()}>
+        <button className="button primary" disabled={!name.trim()}>
           make token
         </button>
       </form>
@@ -274,7 +274,7 @@ function Webhooks() {
                   {err}
                 </p>
               )}
-              <button className="button button-primary" disabled={!name.trim() || !url || events.length === 0}>
+              <button className="button primary" disabled={!name.trim() || !url || events.length === 0}>
                 add webhook
               </button>
             </form>
@@ -349,7 +349,7 @@ function Passkeys() {
               {err}
             </p>
           )}
-          <button className="button button-primary">add a passkey</button>
+          <button className="button primary">add a passkey</button>
         </form>
       ) : (
         <p className="muted">this browser can not make passkeys.</p>
@@ -402,7 +402,7 @@ function Sessions() {
             <p>this signs out every device and revokes every token, right now. you will sign in again with your password.</p>
             <div className="row">
               <button
-                className="button button-primary"
+                className="button primary"
                 onClick={async () => {
                   await run(() => post("/security/panic-lock", { confirm: true }));
                   window.location.reload();

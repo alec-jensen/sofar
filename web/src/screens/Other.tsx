@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Bell, Check, Landmark, Repeat2, ShieldCheck, Sprout, Users, Wallet, type LucideIcon } from "lucide-react";
+import RollingNumber from "../RollingNumber";
+import { emitHaptic, reducedMotion } from "../motion";
 import { useResource } from "../data/useResource";
 import { get, patch, post, type Home } from "../data/client";
 import { bump } from "../data/sync";
@@ -59,55 +62,120 @@ export function Buy() {
   const [res, setRes] = useState<Afford | null>(null);
   const [err, setErr] = useState("");
   const cents = toCents(amount);
+  const bad = amount.trim() !== "" && (cents < 1 || cents > 100_000_000);
+  const quick = [25, 80, 180, 600];
+  const answer = useRef<HTMLElement>(null);
+  const bucket = !res ? 0 : res.fits ? 1 : 2;
+  const previous = useRef<number | null>(null);
+  // the answer card squares up and settles each time the verdict changes, like the old page
+  useEffect(() => {
+    if (previous.current !== null && previous.current !== bucket && !reducedMotion()) {
+      const easing = getComputedStyle(document.documentElement).getPropertyValue("--sp-fast").trim() || "cubic-bezier(.2,.8,.2,1)";
+      answer.current?.animate?.([{ transform: "scale(.9)", borderRadius: "34px" }, { transform: "none", borderRadius: "20px" }], { duration: 420, easing });
+    }
+    previous.current = bucket;
+  }, [bucket]);
   return (
-    <Page title="should i buy this?">
-      <Card>
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setErr("");
-            try {
-              setRes(await get<Afford>(`/home/can-afford?amount=${cents}`));
-            } catch (x) {
-              setRes(null);
-              setErr((x as Error).message);
-            }
-          }}
-        >
-          <label className="field">
-            how much is it?
-            <input type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
-          </label>
-          <button className="button button-primary" disabled={cents <= 0}>
-            check
-          </button>
-        </form>
-        {err && (
-          <p className="state state-error" role="alert">
-            {err}
-          </p>
-        )}
-        {res && (
-          <div aria-live="polite" className="stack">
-            {res.fits ? (
-              <>
-                <Status kind="ok">it fits</Status>
-                <p>
-                  you would have {dollars(res.spend_left_after)} left, about {dollars(res.per_day_after)} a day.
-                </p>
-              </>
-            ) : (
-              <>
-                <Status kind="warn">it would put you over by {dollars(res.overspend)}</Status>
-                <p>if you buy it, the money would most likely come from {SOURCE[res.source ?? ""] ?? res.source}. nothing happens until you decide.</p>
-              </>
+    <div className="design-buy">
+      <div className="design-buy-breadcrumb">
+        <button onClick={() => navigate("tools")}>
+          <ArrowLeft size={16} aria-hidden="true" /> tools
+        </button>
+        <span>/</span>
+        <h1>should i buy this?</h1>
+      </div>
+      <div className="design-buy-grid">
+        <div className="design-buy-main">
+          <form
+            className="design-buy-entry"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setErr("");
+              try {
+                setRes(await get<Afford>(`/home/can-afford?amount=${cents}`));
+              } catch (x) {
+                setRes(null);
+                setErr((x as Error).message);
+                emitHaptic("error");
+              }
+            }}
+          >
+            <label htmlFor="design-buy-price" className="sr-only">
+              how much is it?
+            </label>
+            <div className="design-buy-price">
+              <span aria-hidden="true">$</span>
+              <input
+                id="design-buy-price"
+                type="text"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                onBlur={(e) => {
+                  if (bad) {
+                    emitHaptic("error");
+                    e.currentTarget.animate?.([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "none" }], { duration: 360, easing: "ease-out" });
+                  }
+                }}
+                placeholder="0"
+              />
+            </div>
+            <div className="design-buy-quick" role="group" aria-label="quick prices">
+              {quick.map((v) => (
+                <button key={v} type="button" data-h="tick" className={Number(amount) === v ? "active" : ""} onClick={() => setAmount(String(v))}>
+                  ${v}
+                </button>
+              ))}
+            </div>
+            {bad && (
+              <p className="design-buy-error" role="alert">
+                enter a price between $0.01 and $1,000,000.
+              </p>
             )}
-            <p className="muted">this only looks ahead. it changes nothing.</p>
-          </div>
-        )}
-      </Card>
-    </Page>
+            <div className="design-buy-actions">
+              <button type="submit" data-h="success" disabled={cents <= 0 || bad}>
+                check
+              </button>
+            </div>
+          </form>
+          {err && (
+            <p className="state state-error" role="alert">
+              {err}
+            </p>
+          )}
+          {res && (
+            <>
+              <section className="design-buy-answer" ref={answer} aria-live="polite">
+                {res.fits ? (
+                  <>
+                    <span>
+                      <Status kind="ok">it fits</Status>
+                    </span>
+                    <strong>
+                      <RollingNumber value={res.spend_left_after} format={(v) => dollars(Math.round(v))} />
+                    </strong>
+                    <span>
+                      you would have {dollars(res.spend_left_after)} left, about {dollars(res.per_day_after)} a day.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      <Status kind="warn">it would put you over by {dollars(res.overspend)}</Status>
+                    </span>
+                    <strong>
+                      <RollingNumber value={res.overspend} format={(v) => dollars(Math.round(v))} />
+                    </strong>
+                    <span>if you buy it, the money would most likely come from {SOURCE[res.source ?? ""] ?? res.source}. nothing happens until you decide.</span>
+                  </>
+                )}
+              </section>
+              <p className="design-buy-note">this only looks ahead. it changes nothing.</p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -128,6 +196,35 @@ function savedStep(): number {
 type Account = { id: string; name: string; display_name: string; kind: string; institution: string };
 type Conn = { items: { status: string; backfill_in_progress: boolean; last_ok_at: string | null }[] };
 
+/** The old first-run flag: this browser has been through setup (or chose to skip it). */
+export const ONBOARDED_KEY = "sofar-onboarded";
+export function isOnboarded() {
+  try {
+    return localStorage.getItem(ONBOARDED_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+export function finishOnboarding() {
+  try {
+    localStorage.setItem(ONBOARDED_KEY, "1");
+  } catch {
+    /* it will offer itself again next time */
+  }
+}
+
+function StepBody({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={title} className="onboarding-step">
+      <span className="modal-symbol">
+        <Icon aria-hidden="true" />
+      </span>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  );
+}
+
 export function Onboarding() {
   const [i, setI] = useState(savedStep);
   const step: Step = STEPS[i];
@@ -140,26 +237,46 @@ export function Onboarding() {
       /* resuming just starts over */
     }
   };
-  const next = () => (i === STEPS.length - 1 ? navigate("home") : go(i + 1));
+  const next = () => {
+    if (i < STEPS.length - 1) return go(i + 1);
+    emitHaptic("success");
+    finishOnboarding();
+    navigate("home");
+  };
   const toast = useToast();
   const accts = useResource<{ items: Account[] }>(step === "accounts" ? "/accounts" : null);
   const conns = useResource<Conn>(step === "connect" || step === "coverage" ? "/connections" : null);
   const rec = useResource<{ candidates: { key: string; name: string; amount: number }[] }>(step === "recurring" ? "/recurring" : null);
-  const queue = useResource<{ items: { group_key: string }[]; total: number }>(step === "teach" ? "/review/queue?limit=50" : null);
+  const queue = useResource<{ items: { group_key: string; transaction?: { payee?: string; description?: string } }[]; total: number }>(step === "teach" ? "/review/queue?limit=50" : null);
   const home = useResource<Home>(step === "plan" ? "/home" : null);
   const [token, setToken] = useState("");
   const [msg, setMsg] = useState("");
   const [goal, setGoal] = useState({ name: "", target: "", monthly: "" });
 
-  const merchants = Object.entries((queue.data?.items ?? []).reduce<Record<string, number>>((m, x) => ((m[x.group_key] = (m[x.group_key] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  // the normalized key strips punctuation ("h e b"): count by key, show the readable payee that comes with it
+  const merchants = Object.entries(
+    (queue.data?.items ?? []).reduce<Record<string, { name: string; n: number }>>((m, x) => {
+      const hit = (m[x.group_key] ??= { name: (x.transaction?.payee || x.group_key).toLowerCase(), n: 0 });
+      hit.n += 1;
+      return m;
+    }, {}),
+  )
+    .sort((a, b) => b[1].n - a[1].n)
+    .slice(0, 8);
 
   return (
-    <Page title="getting set up">
-      <p className="muted" aria-live="polite">
+    <div className="onboarding-shell">
+      <section className="onboarding-card" aria-label="getting set up">
+      <div className="onboarding-progress" aria-hidden="true">
+        {STEPS.map((x, n) => (
+          <span key={x} data-done={n <= i} />
+        ))}
+      </div>
+      <p className="footnote" aria-live="polite">
         step {i + 1} of {STEPS.length}. you can skip any of this and come back.
       </p>
       {step === "connect" && (
-        <Card title="connect your bank">
+        <StepBody icon={Landmark} title="connect your bank">
           <Async res={conns}>
             {(c) =>
               c.items.length > 0 ? (
@@ -181,17 +298,17 @@ export function Onboarding() {
                   <p className="muted">paste the setup token from simplefin bridge. sofar only ever reads.</p>
                   <input type="password" autoComplete="off" aria-label="setup token" value={token} onChange={(e) => setToken(e.target.value)} />
                   {msg && <p className="state state-error">{msg}</p>}
-                  <button className="button button-primary" disabled={!token}>
+                  <button className="button primary" disabled={!token}>
                     connect
                   </button>
                 </form>
               )
             }
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "accounts" && (
-        <Card title="what is each account?">
+        <StepBody icon={ShieldCheck} title="what is each account?">
           <p className="muted">sofar guessed from the names. please check them: only accounts that count in the plan affect your number.</p>
           <Async res={accts} empty={(a) => a.items.length === 0 && "no accounts yet"}>
             {(a) => (
@@ -216,10 +333,10 @@ export function Onboarding() {
               </ul>
             )}
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "coverage" && (
-        <Card title="how far back does your data go?">
+        <StepBody icon={Wallet} title="how far back does your data go?">
           <Async res={conns}>
             {(c) => (
               <p>
@@ -227,10 +344,10 @@ export function Onboarding() {
               </p>
             )}
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "recurring" && (
-        <Card title="things that repeat">
+        <StepBody icon={Repeat2} title="things that repeat">
           <Async res={rec} empty={(r) => r.candidates.length === 0 && "nothing detected yet. sofar will ask once it sees something repeat."}>
             {(r) => (
               <ul className="list">
@@ -253,10 +370,10 @@ export function Onboarding() {
               </ul>
             )}
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "goals" && (
-        <Card title="a goal, if you have one">
+        <StepBody icon={Sprout} title="a goal, if you have one">
           <form
             className="stack"
             onSubmit={async (e) => {
@@ -283,32 +400,32 @@ export function Onboarding() {
               add goal
             </button>
           </form>
-        </Card>
+        </StepBody>
       )}
       {step === "teach" && (
-        <Card title="teach sofar your merchants">
+        <StepBody icon={Users} title="teach sofar your merchants">
           <p className="muted">the places that show up most. reviewing a few now makes every day after faster.</p>
           <Async res={queue} empty={(q) => q.items.length === 0 && "nothing to teach yet"}>
             {() => (
               <>
                 <ul className="list">
-                  {merchants.map(([m, n]) => (
-                    <li key={m}>
-                      <span>{m}</span>
-                      <span className="muted">{n} waiting</span>
+                  {merchants.map(([key, m]) => (
+                    <li key={key}>
+                      <span>{m.name}</span>
+                      <span className="muted">{m.n} waiting</span>
                     </li>
                   ))}
                 </ul>
-                <button className="button button-primary" onClick={() => navigate("review")}>
+                <button className="button primary" onClick={() => navigate("review")}>
                   start reviewing
                 </button>
               </>
             )}
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "plan" && (
-        <Card title="your first plan">
+        <StepBody icon={Check} title="your first plan">
           <Async res={home}>
             {(h) =>
               h.learning || !h.has_data ? (
@@ -320,30 +437,32 @@ export function Onboarding() {
               )
             }
           </Async>
-        </Card>
+        </StepBody>
       )}
       {step === "notifications" && (
-        <Card title="reminders">
+        <StepBody icon={Bell} title="reminders">
           <p>a quiet daily nudge to review, and a note if your bank connection breaks. you choose the time in settings.</p>
           <p className="muted">on an iphone, open this page in safari, tap share, then add to home screen. notifications only work from there.</p>
           <button className="button" onClick={() => navigate("settings")}>
             choose a time
           </button>
-        </Card>
+        </StepBody>
       )}
-      <div className="row">
+      <div className="onboarding-actions">
         <button className="text-button" onClick={() => go(i - 1)} disabled={i === 0}>
           back
         </button>
         <button className="text-button" onClick={next}>
           {i === STEPS.length - 1 ? "finish" : "skip"}
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
         {i < STEPS.length - 1 && (
-          <button className="button button-primary" onClick={next}>
+          <button className="button primary" onClick={next}>
             next
           </button>
         )}
       </div>
-    </Page>
+      </section>
+    </div>
   );
 }

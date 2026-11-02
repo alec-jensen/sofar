@@ -5,10 +5,12 @@ import { post, put } from "../data/client";
 import { bump } from "../data/sync";
 import { api, type AuthStatus } from "../shell/api";
 import { NewRecoveryCodes, PasswordForm, RecoveryCodes, TOTPDisable, TOTPFlow } from "../shell/Security";
-import { Async, Card, Money, Page, usePrivacy, useToast } from "../app/ui";
+import { Async, Card, Money, Page, Segmented, usePrivacy, useToast } from "../app/ui";
 import { toCents } from "./Money";
 import { getLock, setLock } from "../app/lock";
 import { getTheme, setTheme, type Theme } from "../app/theme";
+import { setHapticsPref, setMotionPref, usePrefs } from "../app/prefs";
+import { emitHaptic } from "../motion";
 import { dollars } from "../shell/format";
 
 type Prefs = { reminder_hour: number; quiet_from: number; quiet_to: number; enabled: boolean; away_days: number; alerts: boolean };
@@ -148,6 +150,7 @@ export default function Settings({ status, onChanged }: { status: AuthStatus; on
   const [panel, setPanel] = useState<Panel>(null);
   const { hidden, set } = usePrivacy();
   const [theme, setT] = useState<Theme>(getTheme);
+  const prefs = usePrefs();
   const [lock, setL] = useState(getLock);
   const [pin, setPin] = useState("");
   const done = () => {
@@ -160,6 +163,62 @@ export default function Settings({ status, onChanged }: { status: AuthStatus; on
       <Notifications />
       <PlayDial />
       <Card title="appearance and privacy">
+        <div className="setting-line">
+          <div>
+            <strong>motion</strong>
+            <p>springy movement when you tap, swipe, and open a sheet. your device’s reduced-motion setting takes precedence.</p>
+          </div>
+          <Segmented
+            label="motion style"
+            value={prefs.motion === "off" ? "off" : "on"}
+            options={[
+              { id: "on", label: "on" },
+              { id: "off", label: "off" },
+            ]}
+            onChange={(v) => setMotionPref(v === "on" ? "expressive" : "off")}
+          />
+        </div>
+        <div className="setting-line">
+          <div>
+            <strong>touch feedback</strong>
+            <p>distinct pulses for presses, choices, swipes, sheets, and confirmations on supported devices. visual ripples show feedback elsewhere.</p>
+          </div>
+          <span className="setting-actions">
+            <button className="button small-button" type="button" data-h="success" disabled={!prefs.haptics} aria-label="test touch feedback">
+              feel it
+            </button>
+            <div className="segmented" role="radiogroup" aria-label="touch feedback" data-active={prefs.haptics ? 0 : 1}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={prefs.haptics}
+                data-h="manual"
+                className={prefs.haptics ? "active" : ""}
+                onClick={(e) => {
+                  if (prefs.haptics) return;
+                  setHapticsPref(true);
+                  emitHaptic("toggle", { x: e.clientX, y: e.clientY });
+                }}
+              >
+                on
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!prefs.haptics}
+                data-h="manual"
+                className={!prefs.haptics ? "active" : ""}
+                onClick={(e) => {
+                  if (!prefs.haptics) return;
+                  emitHaptic("toggleOff", { x: e.clientX, y: e.clientY });
+                  setHapticsPref(false);
+                }}
+              >
+                off
+              </button>
+            </div>
+          </span>
+        </div>
         <div className="stack">
           <label className="field">
             theme

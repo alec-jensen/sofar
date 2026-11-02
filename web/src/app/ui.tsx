@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { dollars, dollarsAndCents } from "../shell/format";
+import { useSheetDrag } from "../useSheetDrag";
+import { useSheetFocus } from "../useSheetFocus";
 import { age, type Resource } from "../data/useResource";
 
 // ---- privacy mode: amounts hidden until tapped (S19.19) ----
@@ -52,7 +55,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((text: string, undo?: () => void | Promise<void>) => {
     const id = next.current++;
     setItems((l) => [...l.slice(-2), { id, text, undo }]);
-    setTimeout(() => setItems((l) => l.filter((t) => t.id !== id)), undo ? 7000 : 3500);
+    setTimeout(() => setItems((l) => l.filter((t) => t.id !== id)), undo ? 7000 : 5000);
   }, []);
   return (
     <ToastContext.Provider value={push}>
@@ -64,6 +67,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.undo && (
               <button
                 className="toast-undo"
+                data-h="soft"
                 onClick={async () => {
                   setItems((l) => l.filter((x) => x.id !== t.id));
                   await t.undo?.();
@@ -72,6 +76,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 undo
               </button>
             )}
+            <button aria-label="dismiss notification" onClick={() => setItems((l) => l.filter((x) => x.id !== t.id))}>
+              <X size={16} />
+            </button>
           </div>
         ))}
       </div>
@@ -104,6 +111,8 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Async<T>({ res, children, empty }: { res: Resource<T>; children: (data: T) => ReactNode; empty?: (data: T) => boolean | string }) {
   if (res.data === undefined) {
     if (res.loading) return <Skeleton />;
+    // "there is nothing to recap yet" is an empty state, not a failure: no red box, no retry
+    if (!res.offline && /^(there is (nothing|no)|nothing|no) /i.test(res.error)) return <Empty title={res.error} />;
     return (
       <div className="state state-error" role="alert">
         <p>{res.offline ? "you are offline and there is nothing saved for this yet." : res.error || "something went wrong."}</p>
@@ -125,13 +134,16 @@ export function Async<T>({ res, children, empty }: { res: Resource<T>; children:
 
 // ---- layout bits ----
 
-export function Page({ title, children, back }: { title: string; children: ReactNode; back?: ReactNode }) {
+export function Page({ title, children, back, actions }: { title: string; children: ReactNode; back?: ReactNode; actions?: ReactNode }) {
   return (
     <section className="page" aria-label={title}>
-      <header className="page-head">
-        {back}
-        <h1>{title}</h1>
-      </header>
+      <div className="page-heading">
+        <div className="page-head">
+          {back}
+          <h1>{title}</h1>
+        </div>
+        {actions && <div className="heading-actions">{actions}</div>}
+      </div>
       {children}
     </section>
   );
@@ -139,7 +151,7 @@ export function Page({ title, children, back }: { title: string; children: React
 
 export function Card({ title, children, tone }: { title?: string; children: ReactNode; tone?: "warn" | "quiet" }) {
   return (
-    <section className={"card" + (tone ? " card-" + tone : "")} role="group" aria-label={title}>
+    <section className={"card ui-card" + (tone ? " card-" + tone : "")} role="group" aria-label={title}>
       {title && <h2>{title}</h2>}
       {children}
     </section>
@@ -148,37 +160,37 @@ export function Card({ title, children, tone }: { title?: string; children: Reac
 
 export function Chip({ children, on, onClick, label }: { children: ReactNode; on?: boolean; onClick?: () => void; label?: string }) {
   return (
-    <button className={"chip" + (on ? " chip-on" : "")} onClick={onClick} aria-pressed={on} aria-label={label}>
+    <button className={"chip" + (on ? " chip-on active" : "")} data-h="tick" onClick={onClick} aria-pressed={on} aria-label={label}>
       {children}
     </button>
   );
 }
 
-/** A bottom sheet that closes on escape or the scrim, and returns focus. */
+/** A bottom sheet: drag the handle (or the sheet) down to dismiss, escape or the scrim closes it, focus is trapped and returned. */
 export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
   const id = useId();
-  const ref = useRef<HTMLDivElement>(null);
-  // onClose is usually a new function on every render; keeping it in a ref means the sheet takes focus when it opens
-  // and not again each time its parent re-renders (which pulled focus out of a field after every keystroke)
-  const close = useRef(onClose);
-  close.current = onClose;
+  const drag = useSheetDrag(open, onClose);
+  useSheetFocus(open);
+  // the close function changes on every render; the key handler reads it through a ref so it is bound once per open
+  const close = useRef(drag.close);
+  close.current = drag.close;
   useEffect(() => {
     if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      prev?.focus?.();
-    };
+    return () => window.removeEventListener("keydown", key);
   }, [open]);
   if (!open) return null;
   return (
-    <div className="sheet-scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grab" aria-hidden="true" />
-        <h2 id={id}>{title}</h2>
+    <div className="design-sheet-backdrop" data-closing={drag.closing} onClick={drag.close}>
+      <div className="design-sheet" role="dialog" aria-modal="true" aria-labelledby={id} data-dragging={drag.dragging} style={drag.style} {...drag.handlers} onClick={(e) => e.stopPropagation()}>
+        <div className="history-sheet-handle" aria-hidden="true" />
+        <div className="design-sheet-title">
+          <h2 id={id}>{title}</h2>
+          <button aria-label="close" data-h="manual" onClick={drag.close}>
+            <X size={20} />
+          </button>
+        </div>
         {children}
       </div>
     </div>
@@ -200,3 +212,25 @@ export const CATEGORY_LABEL = (id: string | null | undefined, groups: { categori
   for (const g of groups ?? []) for (const c of g.categories) if (c.id === id) return c.name;
   return id.replace(/_/g, " ");
 };
+
+/** An on/off switch in the old look. The press itself gives the toggle haptic through the global feedback layer. */
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (next: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} data-h={on ? "toggleOff" : "toggle"} className={`design-rule-switch ${on ? "on" : ""}`} onClick={() => onChange(!on)}>
+      <span />
+    </button>
+  );
+}
+
+/** Two or three exclusive choices as a segmented control. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label} data-active={Math.max(0, options.findIndex((o) => o.id === value))}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} data-h="tick" className={value === o.id ? "active" : ""} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

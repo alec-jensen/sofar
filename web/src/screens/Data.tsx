@@ -204,7 +204,7 @@ function ScheduleCard() {
               </p>
             )}
             <div className="row">
-              <button className="button button-primary">save</button>
+              <button className="button primary">save</button>
               <button
                 type="button"
                 className="button"
@@ -358,7 +358,7 @@ function Wipe() {
             </p>
           )}
           <div className="row">
-            <button className="button button-primary" disabled={phrase.trim() !== "wipe everything"}>
+            <button className="button primary" disabled={phrase.trim() !== "wipe everything"}>
               delete everything
             </button>
             <button type="button" className="button" onClick={() => setOpen(false)}>

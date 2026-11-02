@@ -497,7 +497,7 @@ export function Tax() {
                   <input inputMode="decimal" value={String(s.set_aside_bp / 100)} onChange={(e) => setLocal({ ...s, set_aside_bp: Math.round((Number(e.target.value) || 0) * 100) })} />
                 </label>
                 {d.upcoming?.length > 0 && <p className="muted">coming up: {d.upcoming.map((u) => u.date).join(", ")}</p>}
-                <button className="button button-primary">save</button>
+                <button className="button primary">save</button>
               </form>
             )}
           </Card>

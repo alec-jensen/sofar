@@ -41,7 +41,7 @@ function spring(stiffness: number, damping: number) {
     points.push(i === 44 ? 1 : Number(x.toFixed(4)));
   }
   const linear = `linear(${points.join(",")})`;
-  return { duration: Math.round(seconds * 1000), easing: CSS.supports("animation-timing-function", linear) ? linear : "cubic-bezier(.2,.8,.2,1)" };
+  return { duration: Math.round(seconds * 1000), easing: typeof CSS !== "undefined" && CSS.supports?.("animation-timing-function", linear) ? linear : "cubic-bezier(.2,.8,.2,1)" };
 }
 
 export function configureMotion(mode: MotionMode) {
@@ -77,11 +77,13 @@ export function playPageEntrance(page: string) {
   const spatial = spring(200, .8);
   const effects = spring(1600, 1);
   items.slice(0, 16).forEach((element, index) => {
+    if (typeof element.animate !== "function") return;
     const delay = 80 + index * 55;
     element.animate([{ transform: "translateY(28px) scale(.97)" }, { transform: "none" }], { duration: spatial.duration, delay, easing: spatial.easing, fill: "backwards" });
     element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: effects.duration + 120, delay, easing: effects.easing, fill: "backwards" });
   });
   scope?.querySelectorAll<HTMLElement>(".reference-progress i,.review-progress-track span,.design-buy-track span,.design-category-progress i").forEach((element, index) => {
+    if (typeof element.animate !== "function") return;
     element.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: spatial.duration + 200, delay: 260 + index * 55, easing: spatial.easing, fill: "backwards" });
   });
 }
@@ -128,6 +130,10 @@ function ripple(x: number, y: number, pulses: Pulse[]) {
     element.setAttribute("data-feedback-ripple", "");
     element.style.cssText = `position:fixed;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;border:${(1 + 2 * strength).toFixed(1)}px solid #8fae9a;box-sizing:border-box;pointer-events:none;z-index:99999;opacity:0`;
     document.body.appendChild(element);
+    if (typeof element.animate !== "function") {
+      element.remove();
+      continue;
+    }
     element.animate([{ transform: "scale(.35)", opacity: .35 + .6 * strength }, { transform: `scale(${1.3 + 1.5 * strength})`, opacity: 0 }], { duration: 300 + 260 * strength, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }).onfinish = () => element.remove();
   }
 }

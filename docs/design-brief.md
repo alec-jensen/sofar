@@ -1,3 +1,5 @@
+> **superseded where it conflicts: the rebuild keeps the original visual and interaction design (tokens, layout, gestures, haptics, motion). see [ADR-0021](adr/0021-keep-the-original-design.md).**
+
 # sofar: design brief
 
 Direction for UI work. Behavior is defined in `docs/spec.md`. This document defines look, feel, screens and flows. If the owner provides `docs/design-language.md`, it overrides the palette and type choices here.

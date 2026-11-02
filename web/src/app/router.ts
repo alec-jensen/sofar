@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 // One route per screen, on the hash so it works from a static host and the
 // installed app alike. The bottom tab bar stays on phones.
-export const SCREENS = ["home", "review", "uncategorized", "cover", "owed", "money", "bills", "accounts", "rules", "activity", "insights", "settings", "onboarding", "buy", "add", "search", "grove", "access", "data", "networth", "debts", "trips", "tax", "targets", "subs", "recap", "alerts", "reports", "receipts", "import", "orders", "holdings", "dashboard"] as const;
+export const SCREENS = ["home", "review", "uncategorized", "cover", "owed", "money", "bills", "accounts", "rules", "activity", "insights", "settings", "onboarding", "buy", "add", "search", "grove", "access", "data", "networth", "debts", "trips", "tax", "targets", "subs", "recap", "alerts", "reports", "receipts", "import", "orders", "holdings", "dashboard", "tools"] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export function parse(hash: string): { screen: Screen; param: string } {

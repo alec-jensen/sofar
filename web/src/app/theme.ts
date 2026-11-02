@@ -2,10 +2,11 @@ export type Theme = "system" | "light" | "dark";
 
 export function getTheme(): Theme {
   try {
+    // the original look is light, so that is what a fresh install gets; dark and "follow my device" are opt-in
     const v = localStorage.getItem("sofar.theme");
-    return v === "light" || v === "dark" ? v : "system";
+    return v === "dark" || v === "system" ? v : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 

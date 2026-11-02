@@ -80,7 +80,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               {error}
             </p>
           )}
-          <button className="button button-primary" disabled={busy || !password}>
+          <button className="button primary" disabled={busy || !password}>
             confirm
           </button>
         </form>

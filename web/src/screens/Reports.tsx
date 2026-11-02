@@ -101,7 +101,7 @@ function Runner() {
             only these (the same words as search, optional)
             <input value={spec.query} onChange={(e) => set("query", e.target.value)} placeholder="tag:trip amount:>50" />
           </label>
-          <button className="button button-primary">show it</button>
+          <button className="button primary">show it</button>
         </form>
       </Card>
       {run && (

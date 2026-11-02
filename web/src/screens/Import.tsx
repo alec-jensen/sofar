@@ -195,7 +195,7 @@ export default function Import() {
             </div>
           )}
           <button
-            className="button button-primary"
+            className="button primary"
             disabled={batch.summary.add + batch.summary.revive === 0}
             onClick={async () => {
               setErr("");

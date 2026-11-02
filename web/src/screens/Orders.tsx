@@ -54,7 +54,7 @@ function Itemize({ m, onDone }: { m: Match; onDone: () => void }) {
               </p>
             )}
             <button
-              className="button button-primary"
+              className="button primary"
               disabled={mine.some((x) => !x.category)}
               onClick={async () => {
                 try {

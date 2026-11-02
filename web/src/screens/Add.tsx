@@ -70,7 +70,7 @@ export default function Add({ shared }: { shared?: string }) {
               {err}
             </p>
           )}
-          <button className="button button-primary" disabled={!desc || cents <= 0 || !chosen}>
+          <button className="button primary" disabled={!desc || cents <= 0 || !chosen}>
             save
           </button>
         </form>

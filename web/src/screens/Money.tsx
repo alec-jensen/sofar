@@ -103,7 +103,7 @@ export function Uncategorized() {
                     safe to spend goes from {dollars(preview.before.spend_left)} to {dollars(preview.after.spend_left)}. next month's plan goes from {dollars(preview.next_before.spend_left)} to {dollars(preview.next_after.spend_left)}.
                   </p>
                 )}
-                <button className="button button-primary" disabled={items.length === 0} onClick={apply}>
+                <button className="button primary" disabled={items.length === 0} onClick={apply}>
                   save
                 </button>
               </div>
@@ -154,7 +154,7 @@ export function Cover() {
                       suggested: all from {sources[0].name}
                     </button>
                     <button
-                      className="button button-primary"
+                      className="button primary"
                       disabled={covers.length === 0}
                       onClick={async () => {
                         await post(`/overspends/${i.month}/covers`, { covers });
