@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applyLocale, applyTheme, setTheme } from "./theme";
+import { applyLocale } from "./theme";
 import { parse, takeShare } from "./router";
 import { checkPin, getLock, setLock } from "./lock";
 import manifest from "../../public/manifest.webmanifest?raw";
@@ -14,16 +14,6 @@ describe("platform ux (S19.20)", () => {
     expect(applyLocale("en-US")).toBe(false);
     expect(document.documentElement.getAttribute("dir")).toBe("ltr");
     expect(document.documentElement.getAttribute("lang")).toBe("en-US");
-  });
-
-  it("theme: dark and light override, system follows the device", () => {
-    setTheme("dark");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    setTheme("light");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    setTheme("system");
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    applyTheme();
   });
 
   it("a share becomes the add screen once, then the query is gone", () => {

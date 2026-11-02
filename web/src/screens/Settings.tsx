@@ -8,7 +8,6 @@ import { NewRecoveryCodes, PasswordForm, RecoveryCodes, TOTPDisable, TOTPFlow } 
 import { Async, Card, Money, Page, Segmented, usePrivacy, useToast } from "../app/ui";
 import { toCents } from "./Money";
 import { getLock, setLock } from "../app/lock";
-import { getTheme, setTheme, type Theme } from "../app/theme";
 import { setHapticsPref, setMotionPref, usePrefs } from "../app/prefs";
 import { emitHaptic } from "../motion";
 import { dollars } from "../shell/format";
@@ -149,7 +148,6 @@ function Budget() {
 export default function Settings({ status, onChanged }: { status: AuthStatus; onChanged: () => void }) {
   const [panel, setPanel] = useState<Panel>(null);
   const { hidden, set } = usePrivacy();
-  const [theme, setT] = useState<Theme>(getTheme);
   const prefs = usePrefs();
   const [lock, setL] = useState(getLock);
   const [pin, setPin] = useState("");
@@ -220,20 +218,6 @@ export default function Settings({ status, onChanged }: { status: AuthStatus; on
           </span>
         </div>
         <div className="stack">
-          <label className="field">
-            theme
-            <select
-              value={theme}
-              onChange={(e) => {
-                setT(e.target.value as Theme);
-                setTheme(e.target.value as Theme);
-              }}
-            >
-              <option value="system">follow my device</option>
-              <option value="light">light</option>
-              <option value="dark">dark</option>
-            </select>
-          </label>
           <label className="check">
             <input type="checkbox" checked={hidden} onChange={(e) => set(e.target.checked)} /> hide amounts until tapped
           </label>

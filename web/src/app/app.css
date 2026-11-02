@@ -27,9 +27,6 @@ body { color: var(--ink); min-height: 100vh; min-height: 100dvh; }
   .app-shell { margin: 0; min-height: 100vh; min-height: 100dvh; border-radius: 0; box-shadow: none; overflow: visible; }
   .sidebar { height: 100vh; height: 100dvh; }
 }
-/* a scrim is drawn dark-on-light, which the inversion would turn into a light haze: draw it light so it dims the dark page */
-html[data-theme="dark"] :is(.design-sheet-backdrop, .history-filter-backdrop, .modal-backdrop):not([data-closing="true"]) { background: #dbe6dfaa; }
-@media (prefers-color-scheme: dark) { html:not([data-theme]) :is(.design-sheet-backdrop, .history-filter-backdrop, .modal-backdrop):not([data-closing="true"]) { background: #dbe6dfaa; } }
 /* the spring's long tail left the old item tinted while the new one filled in, which read as two selected items:
    the tint now changes quickly, and a hover is a lighter wash than the selected mint */
 .sidebar .nav-item { transition: background-color 110ms ease-out, color 110ms ease-out, transform var(--d-fast) var(--sp-fast); }
@@ -37,200 +34,14 @@ html[data-theme="dark"] :is(.design-sheet-backdrop, .history-filter-backdrop, .m
 .sidebar .nav-item.active:hover { background: #eaf2ef; transform: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* dark: only when the person chooses it (or "follow my device" and the device asks). The old palette is a set of
-   fixed colours, so the variant inverts it and turns the hue back, which keeps every green a green. */
-html[data-theme="dark"] { background: #0e130f; color-scheme: dark; filter: invert(0.9) hue-rotate(180deg) brightness(1.04); }
-html[data-theme="dark"] img, html[data-theme="dark"] .totp-qr, html[data-theme="dark"] .grove-art { filter: invert(1) hue-rotate(180deg); }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme]) { background: #0e130f; color-scheme: dark; filter: invert(0.9) hue-rotate(180deg) brightness(1.04); }
-  html:not([data-theme]) img, html:not([data-theme]) .totp-qr, html:not([data-theme]) .grove-art { filter: invert(1) hue-rotate(180deg); }
-}
+/* one look: light, always. Native controls follow it even when the device prefers dark. */
+:root { color-scheme: light; }
 
-/* shell bits the rebuilt screens add */
-main { min-width: 0; }
-.page { display: grid; gap: 18px; align-content: start; min-width: 0; }
-.page-head { display: flex; align-items: center; gap: 8px; }
-.page-head h1 { margin: 0; }
-.page-heading .heading-actions { display: flex; gap: 10px; align-items: center; }
-.loading { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; color: var(--ink-2); }
-.auth-brand b { font-weight: 800; }
-.home-extras { display: grid; gap: 16px; margin-top: 24px; }
-.reference-hero-notes { display: grid; gap: 8px; margin: -16px 0 24px; color: var(--ink-2); font-size: 15px; }
-.reference-hero-notes p { margin: 0; line-height: 1.5; }
-.reference-hero-notes .text-button { justify-self: start; font-size: 14px; color: var(--sage); min-height: 44px; padding-left: 0; }
-.offline-banner { font-size: 13px; }
-.reference-hero > .card { margin-bottom: 18px; }
-.reference-hero > .reference-income { margin-top: 12px; }
-.reference-hero > .reference-income > svg { color: var(--ink-2); }
-.quiet-review { margin: 18px 0 0; flex-wrap: wrap; border-radius: 24px; border: 0; background: var(--mint); color: var(--ink); font-size: 15px; box-shadow: none; }
-.quiet-review > span { flex: 1; min-width: 220px; }
-.quiet-review > .button { background: #fff; color: var(--ink); flex: none; justify-content: center; text-align: center; padding: 0 18px; }
-.quiet-review > .button:hover { background: #f6faf8; }
-
-/* cards */
-.ui-card { display: grid; gap: 12px; padding: 22px 24px; align-content: start; min-width: 0; }
-.ui-card > h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-.ui-card p { margin: 0; line-height: 1.5; }
-.card-warn { background: #f6edda; color: #6e5320; }
-.card-quiet { background: var(--mint); box-shadow: none; }
-.card.empty, .empty { box-shadow: none; }
-
-/* rows and lists */
-.stack { display: grid; gap: 14px; min-width: 0; }
-.stack .field, .ui-card .field, .page .field { margin: 0; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.row > * { min-width: 0; }
-.row > .field { align-self: flex-end; }
-.grow { flex: 1; min-width: 0; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; }
-.list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 11px 0; border-top: 1px solid #edf0ec; }
-.list > li:first-child { border-top: 0; }
-.list > li:has(> .grow) { flex-wrap: wrap; }
-.list > li > :first-child:not(.grow):not(button) { flex: 1 1 0; min-width: 0; }
-.list > li > .grow { flex: 1 1 160px; }
-.list > li > .text-button { background: var(--mint); border-radius: 22px; padding: 0 16px; color: var(--ink); }
-.list > li > .text-button:hover { background: #dce8e1; }
-.card-quiet .list > li > .text-button, .card-quiet .list > li > .button { background: #fff; }
-.card-quiet .list > li > .text-button:hover, .card-quiet .list > li > .button:hover { background: #f4f8f5; }
-.list > li:has(> .grow ~ button ~ button) { justify-content: flex-start; }
-.list > li:has(> .grow ~ button ~ button) > .grow { flex-basis: 100%; }
-.stack-list > li { display: grid; gap: 6px; justify-content: stretch; align-items: start; }
-.muted { color: var(--ink-2); font-size: 14px; }
-.big { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; margin: 4px 0; font-variant-numeric: tabular-nums; }
-.kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; margin: 0; font-size: 15px; }
-.kv dt { color: var(--ink-2); }
-.kv dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-.money { font-variant-numeric: tabular-nums; }
-.money-hidden { min-height: 36px; padding: 0 6px; border: 0; background: none; letter-spacing: 2px; color: inherit; }
-
-/* fields and checks: the old field is a quiet label over a rounded input */
-.field { color: var(--ink-2); font-size: 14px; font-weight: 500; gap: 7px; }
-.field small { color: var(--ink-2); font-size: 13px; line-height: 1.5; font-weight: 400; }
-input[type="text"], input[type="number"], input[type="password"], input[type="search"], input[type="date"], input[type="email"], input[type="month"], input[type="time"], input[type="tel"], input[type="url"], input[type="datetime-local"], input:not([type]), select, textarea { min-height: 48px; padding: 12px 14px; border: 1px solid #dce8df; border-radius: 16px; background: #fff; font-size: 16px; color: var(--ink); width: 100%; }
-.segmented { height: 48px; }
-.reference-sync { min-height: 44px; }
-.reference-hero-toggle { min-height: 44px; }
-.page-head .text-button, .page-head button, .design-buy-breadcrumb button { min-height: 44px; }
-.onboarding-shell p + .button, .onboarding-shell p + button, .onboarding-shell ul + .button { margin-top: 14px; }
-.onboarding-shell p { margin-block: 0; }
-.onboarding-shell p + p { margin-top: 8px; }
-input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--sage); }
-.setting-line { flex-wrap: wrap; }
-.setting-line > div { flex: 1 1 220px; min-width: 0; }
-input[type="file"] { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px dashed #c4d6c9; border-radius: 16px; background: #fff; color: var(--ink-2); font-size: 14px; }
-input[type="file"]::file-selector-button { min-height: 32px; margin-right: 12px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--mint); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
-input[type="file"]::file-selector-button:hover { background: #dce8e1; }
-/* the history search is one mint pill with a bare input in it, as it always was */
-.search-field input, .search-field input:focus { min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-textarea { font: inherit; text-transform: none; resize: vertical; }
-select { text-transform: lowercase; }
-input:focus, select:focus, textarea:focus { border-color: var(--sage); box-shadow: 0 0 0 3px #dbe9e0; }
-.check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: 15px; }
-.check input { width: 22px; min-height: 0; height: 22px; accent-color: var(--sage); flex: none; padding: 0; }
-input[type="checkbox"], input[type="radio"] { accent-color: var(--sage); }
-details summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--ink-2); }
-progress { inline-size: 100%; accent-color: var(--sage); }
-
-/* buttons */
-.button { white-space: normal; }
-.button.primary { color: #fff; }
-.button.danger, .button-danger { color: var(--bad); }
-.button[disabled], .button:disabled, .button.primary:disabled { opacity: 1; cursor: default; background: #e6ece8; border-color: #e6ece8; color: var(--ink-2); box-shadow: none; }
-.text-button { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--sage); }
-.month-picker span { font-size: 13px; }
-.transaction-page .month-picker { justify-content: space-between; }
-.transaction-page .month-picker span { flex: 1; text-align: center; }
-.month-picker { align-items: center; }
-.month-picker button { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
-.home-month-groups { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-@media (max-width: 700px) { .home-month-groups { grid-template-columns: 1fr; } }
-.pill { font-size: 12px; }
-.text-button:hover { color: #2f4a3c; }
-.row .text-button, .list .text-button { font-size: 14px; }
-.small-button { min-height: 44px !important; font-size: 14px !important; padding: 0 16px; }
-
-/* chips are the old option pills: calm mint, the chosen one squares off and darkens */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--mint); color: var(--ink); font-size: 15px; white-space: nowrap; transition: transform var(--d-fast, 0.17s) var(--sp-fast, ease), border-radius var(--d-def, 0.2s) var(--sp-def, ease), background-color var(--d-fx, 0.15s) var(--sp-fx, ease); }
-.chip:active { transform: scale(0.96); }
-.chip-on { border-radius: 12px; background: var(--ink); color: #fff; }
-.chip:hover:not(.chip-on) { background: #dce8e1; }
-
-/* at a glance */
-.strip { display: flex; flex-wrap: wrap; gap: 10px; }
-.strip-item { min-height: 56px; padding: 10px 18px; border: 0; border-radius: 20px; background: var(--mint); display: grid; align-content: center; text-align: start; }
-.strip-item b { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
-
-/* progress bars */
-.bar { block-size: 9px; border-radius: 9px; background: var(--track); overflow: hidden; }
-.bar > i, .bar > span { display: block; block-size: 100%; border-radius: inherit; background: #aac2b2; transition: inline-size var(--d-slow, 0.4s) var(--sp-slow, ease); }
-
-/* states */
-.state { margin: 0; padding: 12px 16px; border-radius: 18px; font-size: 14px; line-height: 1.5; }
-.state-offline { background: #dce4e8; color: #4c606b; }
-.state-error { background: #f6e4e1; color: var(--bad); }
-.error { margin: 0; padding: 10px 14px; border-radius: 14px; background: #f6e4e1; font-size: 14px; }
-.state .button { margin-top: 8px; }
-.status { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; }
-.status-ok { color: #3f7a55; }
-.status-warn { color: #8a6a22; }
-.status-bad { color: var(--bad); }
-.empty .empty-title { margin: 0 0 4px; font-weight: 600; font-size: 17px; line-height: 1.4; color: var(--ink); }
-.empty .empty-body { margin: 0; font-size: 14px; line-height: 1.5; }
-.empty { padding: 48px 24px; gap: 6px; color: var(--ink-2); }
-.page > .empty, .stack > .empty { background: #fff; border-radius: 24px; box-shadow: var(--card-shadow); }
-.skeleton { display: grid; gap: 12px; }
-.skeleton-row { height: 64px; border-radius: 24px; background: linear-gradient(90deg, #eef3f0, #e2eae5, #eef3f0); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
-html[data-motion="off"] .skeleton-row { animation: none; }
-
-/* toasts: one calm notice at the bottom, dropping from the top on phones, with undo and a dismiss */
-.toasts { position: fixed; inset-inline: 0; bottom: 25px; display: grid; justify-items: center; gap: 8px; z-index: 150; pointer-events: none; padding-left: 238px; }
-.toasts .toast { position: static; transform: none; pointer-events: auto; max-width: min(520px, calc(100vw - 32px)); animation: toast-rise 0.22s ease-out; }
-.toasts .toast > span { flex: 1; }
-.toast-undo { color: var(--sage) !important; font-weight: 700; min-height: 36px; padding: 0 10px !important; display: inline-flex !important; align-items: center; }
-@keyframes toast-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (max-width: 1150px) { .toasts { padding-left: 205px; } }
-@media (max-width: 950px) { .toasts { padding-left: 180px; } }
-@media (max-width: 700px) {
-  .toasts { top: max(12px, env(safe-area-inset-top)); bottom: auto; padding-left: 0; }
-  .toasts .toast { width: calc(100% - 32px); animation: toast-drop 0.22s ease-out; }
-  @keyframes toast-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
-}
-html[data-motion="off"] .toasts .toast { animation: none; }
-
-/* misc */
-.flag { background: #f6edda; color: #6e5320; border-radius: 10px; padding: 3px 10px; font-size: 13px; }
-.reason { color: var(--ink-2); font-size: 14px; }
-.secret { display: block; padding: 12px 14px; border-radius: 16px; background: var(--track); overflow-wrap: anywhere; user-select: all; }
-.letter { white-space: pre-wrap; font: inherit; padding: 14px 16px; border-radius: 16px; background: var(--mint); }
-.recovery-codes { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.recovery-codes code { display: block; padding: 10px; text-align: center; border-radius: 12px; background: var(--track); }
-.totp-qr { max-inline-size: 220px; margin-inline: auto; display: block; }
-.totp-secret { overflow-wrap: anywhere; }
-/* a soft edge fade on whichever side still has more to scroll: the white cover follows the scroll ("local"), the shadow stays put */
-.table-wrap {
-  overflow-x: auto;
-  background:
-    linear-gradient(to right, #fff 30%, #fff0) left / 36px 100% no-repeat local,
-    linear-gradient(to left, #fff 30%, #fff0) right / 36px 100% no-repeat local,
-    linear-gradient(to right, #24332b1a, #24332b00) left / 14px 100% no-repeat scroll,
-    linear-gradient(to left, #24332b1a, #24332b00) right / 14px 100% no-repeat scroll;
-  background-color: #fff;
-}
-.table-wrap table { border-collapse: collapse; inline-size: 100%; font-size: 14px; }
-.table-wrap th, .table-wrap td { padding: 8px 10px; text-align: end; white-space: nowrap; border-top: 1px solid #edf0ec; }
-.table-wrap th[scope="row"], .table-wrap thead th:first-child { text-align: start; }
-.bulkbar { position: sticky; inset-block-end: 80px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-radius: 24px; background: #fff; box-shadow: 0 8px 30px #24332b1a; }
-.palette { display: grid; gap: 12px; max-block-size: 70dvh; overflow: auto; }
 .palette ul { margin: 0; padding: 0; list-style: none; }
 .palette li { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: 16px; cursor: pointer; min-height: 44px; }
 .palette-on { background: var(--mint); }
 kbd { font: inherit; font-size: 12px; padding: 2px 7px; border-radius: 8px; background: var(--mint); color: var(--ink-2); }
 .grove-art { display: block; inline-size: 100%; max-inline-size: 640px; margin-inline: auto; block-size: auto; border-radius: 24px; }
-/* the picture is drawn in daylight colours: in the dark theme it sits a little dimmer so it is not a bright block */
-html[data-theme="dark"] .grove-art { filter: invert(1) hue-rotate(180deg) brightness(.78); }
-@media (prefers-color-scheme: dark) { html:not([data-theme]) .grove-art { filter: invert(1) hue-rotate(180deg) brightness(.78); } }
 .grove-animate circle, .grove-animate ellipse { transition: r 0.6s ease, opacity 0.6s ease; }
 .mark { display: none; }
 .spin { animation: spin 1s linear infinite; }

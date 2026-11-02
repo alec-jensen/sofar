@@ -11,7 +11,7 @@ import { api, type AuthStatus } from "../shell/api";
 import { AuthForm } from "../shell/Auth";
 import { startSync } from "../data/sync";
 import { useResource } from "../data/useResource";
-import { applyLocale, applyTheme } from "./theme";
+import { applyLocale } from "./theme";
 import { checkPin, getLock, LOCK_AFTER_MS } from "./lock";
 import { navigate, takeShare, useRoute, type Screen } from "./router";
 import { PrivacyProvider, ToastProvider } from "./ui";
@@ -289,7 +289,6 @@ export default function App() {
     }
   }, []);
   useEffect(() => {
-    applyTheme();
     applyLocale();
     void refresh();
   }, [refresh]);

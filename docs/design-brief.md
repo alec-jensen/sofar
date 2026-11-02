@@ -9,14 +9,14 @@ Direction for UI work. Behavior is defined in `docs/spec.md`. This document defi
 - **Calm, minimal, quietly playful.** Fewer elements per screen than Rocket Money. One hero number, then quiet supporting content. A real game layer (the grove) sits alongside, never in front of the numbers.
 - **Mobile-first**, installable PWA. Desktop is a comfortable widening of the same layout, with keyboard shortcuts.
 - **Soft and rounded:** generous radii, soft shadows or none, lots of whitespace.
-- **Green color scheme, muted:** sage, moss, muted mint. Never neon or emerald. Neutral warm greys and off-whites. Dark mode follows the same hues, lower contrast surfaces.
+- **Green color scheme, muted:** sage, moss, muted mint. Never neon or emerald. Neutral warm greys and off-whites. No dark mode (owner decision, ADR-0021).
 - **Typography:** warm humanist sans, readable at small sizes. Tabular figures for money.
 - **Copy:** all lowercase, casual, calm. No exclamation points, no hype, no guilt. The product name is always `sofar`.
 - **Tone for hard states:** matter-of-fact. "you're over by $42. where should it come from?" not "warning!".
 
 Use the vocabulary in spec section 0a (safe to spend, uncategorized, owed to you, waiting for the charge, and so on). Never show internal names like pot or spend_base.
 
-Suggested starting tokens (adjust freely, but keep the feel): background off-white warm, surface white, text deep green-grey, primary moss, accent sage, positive mint, caution muted amber, negative muted terracotta (never harsh red). Define colors as tokens with light and dark values.
+Suggested starting tokens (adjust freely, but keep the feel): background off-white warm, surface white, text deep green-grey, primary moss, accent sage, positive mint, caution muted amber, negative muted terracotta (never harsh red). Light only (ADR-0021).
 
 ## Principles
 
@@ -89,7 +89,7 @@ Suggested starting tokens (adjust freely, but keep the feel): background off-whi
 Gamified on purpose, calm in execution. The grove is a garden that grows from real finances and habits. It is a skin over the truth: it never changes a number and never gets in the way.
 
 - **Where it lives:** a small grove card on home (optional, collapsible), a full-screen grove, the review "all caught up" moment, a quests board, an achievements shelf, and the season recap at month end.
-- **Look:** soft, rounded, procedural plants and trees in the sage and moss palette. Seasons follow the real month. Light and dark variants. No heavy art assets: SVG generated from stable ids so everything is derived and reproducible.
+- **Look:** soft, rounded, procedural plants and trees in the sage and moss palette. Seasons follow the real month. No heavy art assets: SVG generated from stable ids so everything is derived and reproducible.
 - **Feel:** gentle growth animations, light haptics on supported devices, sound off by default. A celebration intensity slider (0 to 3), reduced motion respected, and a taper that quiets celebrations over time.
 - **Voice:** lowercase, warm, understated. No exclamation points, no guilt, no countdowns, never the words failed, lost, broken, missed or behind. Examples: "all caught up. something grew." "you taught sofar 3 new merchants this week."
 - **Never:** show a streak counter on home, rank the user against anyone, use random rewards, or imply that spending less is a win. On plan is a neutral state.
@@ -114,4 +114,4 @@ Loading (skeleton), empty (calm copy, a single suggested next step), error (what
 
 ## Deliverables expected from implementation
 
-A component library with tokens and light and dark themes, each core screen with all states, and Playwright e2e for the main flows. The owner reviews the UI visually and on a phone at milestone M8 before further UI work.
+A component library with tokens and a light theme only, each core screen with all states, and Playwright e2e for the main flows. The owner reviews the UI visually and on a phone at milestone M8 before further UI work.

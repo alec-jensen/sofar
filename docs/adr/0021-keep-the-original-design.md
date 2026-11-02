@@ -13,12 +13,12 @@ the rebuilt frontend keeps the original design: tokens (palette, dm sans, manrop
 - the original stylesheets are carried over unchanged into `web/src/design/` and loaded in their original order; `web/src/app/app.css` only gives the rebuilt screens' shared building blocks (page, card, stack, list, row, field, chip, bar, states) the same look.
 - the original hooks are used as they were: `motion.ts`, `useSwipeCard.ts`, `useSheetDrag.ts`, `useSheetFocus.ts`, `usePullToSync.ts`, `RollingNumber.tsx`.
 - screens with no old equivalent (money, owed, net worth, reports, alerts, access, your data and the rest) live under a tools page in the old style and use the same components and gestures.
-- the old app had no dark mode. light is the default. dark and "follow my device" stay available in settings; the dark variant is derived from the old palette by inverting it and turning the hue back, and applies only when chosen.
+- the old app had no dark mode, and the owner does not want one. there is no dark theme, no theme setting and no `prefers-color-scheme` handling; the app is light, always (`color-scheme: light`).
 - the fonts load from google fonts exactly as the old app did (the server's content security policy already allows fonts.googleapis.com and fonts.gstatic.com). this is the only third-party request the frontend makes; self-hosting the three families is the follow-up if that is not wanted.
 - `docs/design-brief.md` is superseded wherever it conflicts with this; behavior is still defined by `docs/spec.md`.
 
 ## consequences
-the app looks and feels like the one the owner liked, while the budget math, api usage and data flow stay exactly as rebuilt. the old css is a stack of overrides with fixed colors, so new screens should reuse the existing classes rather than add colors, and a real token layer (and a true dark palette) would be a larger cleanup that is deliberately not done here. a few tests wait for the swipe-out animation or the rolling number instead of asserting at once.
+the app looks and feels like the one the owner liked, while the budget math, api usage and data flow stay exactly as rebuilt. the old css is a stack of overrides with fixed colors, so new screens should reuse the existing classes rather than add colors, and a real token layer would be a larger cleanup that is deliberately not done here. a few tests wait for the swipe-out animation or the rolling number instead of asserting at once.
 
 ## alternatives considered
 - keep the rebuilt design and tweak it: rejected, the owner asked for the original back.
