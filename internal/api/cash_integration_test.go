@@ -11,6 +11,7 @@ import (
 func TestS19_1_TimelineAndCardsAPI(t *testing.T) {
 	c := signedIn(t)
 	c.srv.Recompute.Now = func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) }
+	c.srv.Cash.Now = c.srv.Recompute.Now // the cash service copied the clock when the server was built
 	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
 	c.seedMonths(acct)
 	card := str(c.must("POST", "/api/v1/accounts", `{"name":"visa","kind":"budget"}`, 201)["id"])
@@ -46,6 +47,7 @@ func TestS19_1_TimelineAndCardsAPI(t *testing.T) {
 func TestS19_1_ScenariosAPIWritesNothing(t *testing.T) {
 	c := signedIn(t)
 	c.srv.Recompute.Now = func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) }
+	c.srv.Cash.Now = c.srv.Recompute.Now // the cash service copied the clock when the server was built
 	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
 	c.seedMonths(acct)
 	var before, after int
@@ -65,6 +67,7 @@ func TestS19_1_ScenariosAPIWritesNothing(t *testing.T) {
 func TestS19_2_HealthAPI(t *testing.T) {
 	c := signedIn(t)
 	c.srv.Recompute.Now = func() time.Time { return time.Date(2026, 10, 5, 12, 0, 0, 0, time.UTC) }
+	c.srv.Cash.Now = c.srv.Recompute.Now // the cash service copied the clock when the server was built
 	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
 	c.srv.DB.Exec(`INSERT INTO balance_snapshots (account_id, balance, pulled_at) VALUES ($1,100000,'2026-10-01 10:00+00'),($1,90000,'2026-10-05 10:00+00')`, acct)
 	h := c.must("GET", "/api/v1/health", "", 200)

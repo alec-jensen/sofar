@@ -346,7 +346,7 @@ func (s *Service) dispatch(ctx context.Context, set map[string]Settings) (delive
 			delivered++
 			if ch == KindPush {
 				pushedToday++
-				s.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind) VALUES ($1,'alert_push') ON CONFLICT DO NOTHING`, fmt.Sprintf("alertpush:%d:%d", x.id, now.UnixNano()))
+				s.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind, sent_at) VALUES ($1,'alert_push',$2) ON CONFLICT DO NOTHING`, fmt.Sprintf("alertpush:%d:%d", x.id, now.UnixNano()), now)
 			}
 			s.markDelivered(ctx, x.id, x.del, ch)
 		}
@@ -366,7 +366,7 @@ func (s *Service) dispatch(ctx context.Context, set map[string]Settings) (delive
 		delivered++
 		if ch == KindPush {
 			pushedToday++
-			s.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind) VALUES ($1,'alert_push') ON CONFLICT DO NOTHING`, fmt.Sprintf("alertpush:digest:%d", now.UnixNano()))
+			s.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind, sent_at) VALUES ($1,'alert_push',$2) ON CONFLICT DO NOTHING`, fmt.Sprintf("alertpush:digest:%d", now.UnixNano()), now)
 		}
 		for _, x := range g.rows {
 			s.markDelivered(ctx, x.id, x.del, ch)

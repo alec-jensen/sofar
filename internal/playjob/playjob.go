@@ -79,6 +79,6 @@ func (n *Notifier) weekly(ctx context.Context) error {
 	if err = n.Push(ctx, notify.Payload{Title: "your grove", Body: body, URL: "/grove", Tag: "sofar-play"}); err != nil {
 		return err
 	}
-	_, err = n.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind) VALUES ($1,'play') ON CONFLICT DO NOTHING`, key)
+	_, err = n.DB.ExecContext(ctx, `INSERT INTO notifications_sent (key, kind, sent_at) VALUES ($1,'play',$2) ON CONFLICT DO NOTHING`, key, now)
 	return err
 }

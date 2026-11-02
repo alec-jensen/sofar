@@ -308,9 +308,13 @@ func number(raw json.RawMessage) (float64, bool) {
 	return f, true
 }
 
+// maxInstant is the Unix time of the year 2200, the latest date a bank statement could carry.
+const maxInstant = 7258118400
+
 func instant(raw json.RawMessage) time.Time {
 	f, ok := number(raw)
-	if !ok || f <= 0 {
+	// 0 means "not yet" to the protocol; NaN, infinities and anything past the year 2200 are not dates
+	if !ok || !(f > 0) || f > maxInstant {
 		return time.Time{}
 	}
 	return time.Unix(int64(f), 0).UTC()

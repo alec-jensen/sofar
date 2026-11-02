@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
 	"github.com/alec-jensen/sofar/internal/events"
 	"github.com/alec-jensen/sofar/internal/ledger"
+	"github.com/alec-jensen/sofar/internal/merchants"
 	"github.com/alec-jensen/sofar/internal/normalize"
 	"github.com/alec-jensen/sofar/internal/rules"
 )
@@ -61,6 +63,14 @@ const minModelExamples = 12
 // importConfidence is how sure a label from the owner's old app is: more than a guess, less than a rule they wrote here.
 const importConfidence = 0.85
 
+// Statistical guesses are capped where the evidence cannot support more (S18a): a merchant with no
+// label of yours has nothing to learn from, and a merchant that sells across categories is a coin toss
+// the amount alone rarely settles. Rules you wrote or confirmed are not capped.
+const (
+	newMerchantCap = 0.5
+	ambiguousCap   = 0.6
+)
+
 // state is what arbitration needs, loaded once per batch.
 type state struct {
 	rules    []rules.Rule
@@ -71,6 +81,7 @@ type state struct {
 	memory   Memory
 	history  map[string][]int64 // merchant key -> confirmed amounts
 	known    map[string]bool    // merchant keys with at least one user label
+	ambig    map[string]bool    // merchant keys that sell across categories (built-in list or flagged)
 	kinds    map[string]string
 	dups     map[string]bool
 	exc      map[[2]string]bool // txn, rule
@@ -78,7 +89,7 @@ type state struct {
 }
 
 func (s *Service) loadState(ctx context.Context, q events.DBTX, set *txnSet) (*state, error) {
-	st := &state{byID: map[string]rules.Rule{}, prob: map[string]int{}, history: map[string][]int64{}, known: map[string]bool{}, kinds: set.kinds, dups: map[string]bool{}, exc: map[[2]string]bool{}, imported: map[string]string{}, cal: Identity}
+	st := &state{byID: map[string]rules.Rule{}, prob: map[string]int{}, history: map[string][]int64{}, known: map[string]bool{}, ambig: map[string]bool{}, kinds: set.kinds, dups: map[string]bool{}, exc: map[[2]string]bool{}, imported: map[string]string{}, cal: Identity}
 	var err error
 	if st.rules, err = s.Rules.List(ctx, q); err != nil {
 		return nil, err
@@ -116,6 +127,17 @@ func (s *Service) loadState(ctx context.Context, q events.DBTX, set *txnSet) (*s
 		var a, b string
 		rows.Scan(&a, &b)
 		st.imported[a] = b
+	}
+	rows.Close()
+
+	rows, err = q.QueryContext(ctx, `SELECT canonical_key FROM merchants WHERE ambiguous`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var k string
+		rows.Scan(&k)
+		st.ambig[k] = true
 	}
 	rows.Close()
 
@@ -209,6 +231,7 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 	res, _ := rules.Evaluate(rt, live)
 	fi := s.featureInput(t, kind, st)
 	feats := Features(fi)
+	ambiguous := st.ambig[fi.Merchant] || merchants.SeedAmbiguous(fi.Merchant)
 
 	out := Suggestion{TxnID: t.ID, Source: SourceNone}
 	var cands []Alternative
@@ -220,6 +243,9 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 	if res.Category != "" {
 		r := st.byID[res.Winners["category"]]
 		conf, src := st.ruleConfidence(r)
+		if ambiguous && src == SourceSeedRule && conf > ambiguousCap {
+			conf = ambiguousCap // a built-in merchant-only rule is not trusted for a merchant that sells everything
+		}
 		out.RuleID = r.ID
 		add(res.Category, conf, src)
 		out.Reason = fmt.Sprintf("rule: %s", r.Name)
@@ -231,27 +257,31 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 			add(*r.Actions.Category, conf*0.8, src)
 		}
 	}
+	// the ceiling for guesses from the model and from case memory
+	ceiling := 1.0
+	if !st.known[fi.Merchant] {
+		ceiling = newMerchantCap
+	}
+	if ambiguous && ceiling > ambiguousCap {
+		ceiling = ambiguousCap
+	}
 	var modelClass string
 	if st.model != nil && st.model.Trained >= minModelExamples {
 		p := st.model.Predict(feats)
 		modelClass = p.Class
-		for i, tp := range p.Top {
+		for _, tp := range p.Top {
 			conf := st.cal.Apply(tp.Prob)
 			if conf > 0.97 {
 				conf = 0.97
 			}
-			if i == 0 {
-				add(tp.Class, conf, SourceModel)
-			} else {
-				add(tp.Class, conf, SourceModel)
-			}
+			add(tp.Class, math.Min(conf, ceiling), SourceModel)
 		}
 	}
 	ns := st.memory.Nearest(feats, 5)
 	memClass, share, why := Vote(ns)
 	if memClass != "" && len(ns) > 0 {
 		conf := share * ns[0].Similarity
-		add(memClass, conf, SourceMemory)
+		add(memClass, math.Min(conf, ceiling), SourceMemory)
 		if out.Reason == "" {
 			out.Reason = why
 		}
@@ -309,6 +339,9 @@ func (s *Service) suggest(t ledger.Txn, st *state) Suggestion {
 		if m := medianOf(h); m > 0 && (fi.Amount > m*3 || fi.Amount*3 < m) {
 			out.Flags = append(out.Flags, FlagUnusualAmount)
 		}
+	}
+	if ambiguous {
+		out.Flags = append(out.Flags, FlagAmbiguousVendor)
 	}
 	if st.dups[t.ID] {
 		out.Flags = append(out.Flags, FlagPossibleDup)
@@ -501,7 +534,39 @@ func (s *Service) Retrain(ctx context.Context, tx *sql.Tx) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	metrics, _ := json.Marshal(map[string]any{"examples": len(train), "classes": len(m.Classes), "A": 1.0, "B": 0.0})
+	cal := outOfFoldCalibrator(train, next)
+	metrics, _ := json.Marshal(map[string]any{"examples": len(train), "classes": len(m.Classes), "A": cal.A, "B": cal.B})
 	_, err = tx.ExecContext(ctx, `INSERT INTO model_snapshots (kind, version, weights, trained_through, metrics) VALUES ('categorize',$1,$2,$3,$4)`, next, blob, s.Now(), metrics)
 	return m, err
+}
+
+// calibrationFolds is how many parts the labels are split into to measure honest confidence.
+const calibrationFolds = 4
+
+// outOfFoldCalibrator learns how far to trust the model's own probabilities. Each part of the labels is
+// predicted by a model that never saw it, and Platt scaling is fitted to those predictions against what
+// the owner actually said. With too few labels it returns Identity. Deterministic in its inputs.
+func outOfFoldCalibrator(train []Example, version int) Calibrator {
+	if len(train) < 4*minModelExamples {
+		return Identity
+	}
+	var probs []float64
+	var right []bool
+	for k := 0; k < calibrationFolds; k++ {
+		var fit, held []Example
+		for i, e := range train {
+			if i%calibrationFolds == k {
+				held = append(held, e)
+			} else {
+				fit = append(fit, e)
+			}
+		}
+		m := Fit(fit, version, 6, 1)
+		for _, e := range held {
+			p := m.Predict(e.Feats)
+			probs = append(probs, p.Prob)
+			right = append(right, p.Class == e.Class)
+		}
+	}
+	return FitCalibrator(probs, right)
 }

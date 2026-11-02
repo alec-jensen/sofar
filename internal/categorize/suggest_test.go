@@ -89,11 +89,12 @@ func TestS18a_SurpriseFlagOnOutlier(t *testing.T) {
 		e.db.QueryRow(`SELECT flags::text FROM suggestions WHERE txn_id=$1`, id).Scan(&f)
 		return f
 	}
-	if f := flags(odd); f != `["unusual_amount"]` {
+	// Chevron is on the built-in list of merchants that sell across categories, so it carries that flag too
+	if f := flags(odd); f != `["unusual_amount", "ambiguous_merchant"]` {
 		t.Fatalf("an amount far outside the usual: %s", f)
 	}
-	if f := flags(normal); f != `[]` {
-		t.Fatalf("a normal fill-up has no flag: %s", f)
+	if f := flags(normal); f != `["ambiguous_merchant"]` {
+		t.Fatalf("a normal fill-up carries only the merchant flag: %s", f)
 	}
 	if f := flags(e.buy("BRAND NEW PLACE", "2026-09-12", 1000, "", false)); f != "" {
 		t.Logf("flags for a new merchant are only visible after refresh: %q", f)

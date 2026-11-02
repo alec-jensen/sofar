@@ -113,6 +113,8 @@ func (s *Service) Apply(ctx context.Context, b provider.Batch, o Options) (Resul
 		}
 	}
 	for _, ab := range b.Accounts {
+		ab, dropped := cleanAccountBatch(ab)
+		res.Skipped += dropped
 		if failed[ab.Account.ProviderID] || connFailed[ab.Account.ConnID] {
 			res.SkippedAccounts = append(res.SkippedAccounts, ab.Account.ProviderID)
 			continue
@@ -124,6 +126,68 @@ func (s *Service) Apply(ctx context.Context, b provider.Batch, o Options) (Resul
 		res.add(r)
 	}
 	return res, nil
+}
+
+// Bank strings are untrusted input (CLAUDE.md 9). One bad row must never stop an account from syncing, and
+// the bank keeps sending it, so a poison pill would block every later pull. The database refuses NUL bytes and
+// invalid UTF-8 in text, and dates far outside any real statement.
+const (
+	earliestBankYear = 1970
+	latestBankYear   = 2200
+)
+
+// cleanText removes what a text column cannot hold. Everything else is kept as the bank sent it.
+func cleanText(s string) string {
+	if strings.IndexByte(s, 0) >= 0 {
+		s = strings.ReplaceAll(s, string(rune(0)), "")
+	}
+	return strings.ToValidUTF8(s, "")
+}
+
+// cleanTime turns an instant no statement could carry into "absent".
+func cleanTime(t time.Time) time.Time {
+	if y := t.Year(); y < earliestBankYear || y > latestBankYear {
+		return time.Time{}
+	}
+	return t
+}
+
+// cleanAccountBatch sanitizes one account's strings and dates and collapses a repeated provider id in one
+// response into a single row: the posted copy wins over a pending one, otherwise the first. A row with no
+// provider id cannot be told from another or recognised on the next pull, so it is left out. Rows left out are
+// counted in the second result so a sync that dropped something says so.
+func cleanAccountBatch(ab provider.AccountBatch) (provider.AccountBatch, int) {
+	dropped := 0
+	a := &ab.Account
+	a.ProviderID, a.ConnID, a.Name, a.Institution, a.Mask, a.Currency = cleanText(a.ProviderID), cleanText(a.ConnID), cleanText(a.Name), cleanText(a.Institution), cleanText(a.Mask), cleanText(a.Currency)
+	if a.BalanceDate != nil {
+		if t := cleanTime(*a.BalanceDate); t.IsZero() {
+			a.BalanceDate = nil
+		} else {
+			a.BalanceDate = &t
+		}
+	}
+	at := map[string]int{}
+	out := make([]provider.Txn, 0, len(ab.Txns))
+	for _, t := range ab.Txns {
+		t.ProviderID, t.Description, t.Payee, t.Memo, t.MCC = cleanText(t.ProviderID), cleanText(t.Description), cleanText(t.Payee), cleanText(t.Memo), cleanText(t.MCC)
+		t.Posted, t.TransactedAt = cleanTime(t.Posted), cleanTime(t.TransactedAt)
+		if t.ProviderID == "" {
+			dropped++
+			continue
+		}
+		if i, seen := at[t.ProviderID]; seen {
+			dropped++
+			if out[i].Pending && !t.Pending {
+				out[i] = t
+			}
+			continue
+		}
+		at[t.ProviderID] = len(out)
+		out = append(out, t)
+	}
+	ab.Txns = out
+	return ab, dropped
 }
 
 var maskRe = regexp.MustCompile(`(\d{4})\)?\s*$`)
@@ -195,6 +259,14 @@ func (s *Service) accountID(ctx context.Context, tx *sql.Tx, a provider.Account,
 }
 
 func (s *Service) date(t time.Time) civil.Date { return civil.DateOf(t.In(s.Home)) }
+
+// twinKey is what identical purchases share.
+type twinKey struct {
+	posted      civil.Date
+	amount      int64
+	description string
+	payee       string
+}
 
 type stored struct {
 	ID          string
@@ -314,6 +386,24 @@ func (s *Service) applyAccount(ctx context.Context, ab provider.AccountBatch, o 
 	}
 	as.Close()
 
+	// Identical purchases (same day, amount and text) whose ids all rotate in one response cannot be told
+	// apart, but they can be counted. When as many unknown incoming rows share the key as stored rows do,
+	// each is paired with one stored row, so the label is kept on a live row (S11).
+	twins := map[twinKey]int{}
+	for _, t := range ab.Txns {
+		if t.Pending || tomb[t.ProviderID] {
+			continue
+		}
+		if _, known := have[t.ProviderID]; known {
+			continue
+		}
+		if _, known := aliased[t.ProviderID]; known {
+			continue
+		}
+		posted, _ := rowDates(s, t)
+		twins[twinKey{posted, int64(t.Amount), t.Description, t.Payee}]++
+	}
+
 	var earliest *civil.Date
 	for _, t := range ab.Txns {
 		posted, transacted := rowDates(s, t)
@@ -348,7 +438,7 @@ func (s *Service) applyAccount(ctx context.Context, ab provider.AccountBatch, o 
 			}
 			continue
 		}
-		if healed, err := s.heal(ctx, tx, account, have, returned, t, posted); err != nil {
+		if healed, err := s.heal(ctx, tx, account, have, returned, twins, t, posted); err != nil {
 			return res, err
 		} else if healed {
 			res.Healed++
@@ -430,6 +520,9 @@ func (s *Service) update(ctx context.Context, tx *sql.Tx, x *stored, t provider.
 	if x.Manual {
 		return false, false, nil
 	}
+	if !t.Pending && t.Posted.IsZero() && transacted == nil {
+		posted = x.Posted // the bank sent no usable date for a settled row: keep the day it was first filed under
+	}
 	if x.Posted == posted && x.Amount == int64(t.Amount) && x.Description == t.Description && x.Payee == t.Payee && x.Memo == t.Memo && x.Pending == t.Pending {
 		_, err = tx.ExecContext(ctx, `UPDATE raw_transactions SET last_seen_at=now() WHERE id=$1`, x.ID)
 		return false, false, err
@@ -504,10 +597,11 @@ func capLinks(ctx context.Context, tx *sql.Tx, id string) error {
 // heal re-keys a stored row whose bank id rotated (S11): the unknown incoming id
 // matches a stored row on posted date, amount, description and payee, and the
 // stored id was not returned in this response.
-func (s *Service) heal(ctx context.Context, tx *sql.Tx, account string, have map[string]*stored, returned map[string]bool, t provider.Txn, posted civil.Date) (bool, error) {
+func (s *Service) heal(ctx context.Context, tx *sql.Tx, account string, have map[string]*stored, returned map[string]bool, twins map[twinKey]int, t provider.Txn, posted civil.Date) (bool, error) {
 	if t.Pending {
 		return false, nil
 	}
+	key := twinKey{posted, int64(t.Amount), t.Description, t.Payee}
 	var cand *stored
 	n := 0
 	for _, x := range have {
@@ -515,13 +609,17 @@ func (s *Service) heal(ctx context.Context, tx *sql.Tx, account string, have map
 			continue
 		}
 		if x.Posted == posted && x.Amount == int64(t.Amount) && x.Description == t.Description && x.Payee == t.Payee {
-			cand = x
+			// among identical twins the oldest stored row goes first, so the pairing is repeatable
+			if cand == nil || x.FirstSeen.Before(cand.FirstSeen) || (x.FirstSeen.Equal(cand.FirstSeen) && x.ID < cand.ID) {
+				cand = x
+			}
 			n++
 		}
 	}
-	if n != 1 {
-		return false, nil // none, or ambiguous: never guess
+	if n == 0 || (n > 1 && n != twins[key]) {
+		return false, nil // none, or ambiguous and not matched one to one: never guess
 	}
+	twins[key]--
 	if _, err := tx.ExecContext(ctx, `UPDATE raw_transactions SET provider_txn_id=$2, last_seen_at=now() WHERE id=$1`, cand.ID, t.ProviderID); err != nil {
 		return false, err
 	}

@@ -12,6 +12,7 @@ func TestS19_10_SubscriptionsOverHTTP(t *testing.T) {
 	c := signedIn(t)
 	c.srv.Recompute.Now = func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC) }
 	c.srv.Subs.Now = c.srv.Recompute.Now
+	c.srv.Budget.Now = c.srv.Recompute.Now // services copy the clock when the server is built
 	acct := str(c.must("POST", "/api/v1/accounts", `{"name":"checking","kind":"budget"}`, 201)["id"])
 
 	c.must("GET", "/api/v1/subscriptions/overview?days=0", "", 400)

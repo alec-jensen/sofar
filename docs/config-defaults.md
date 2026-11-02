@@ -112,3 +112,6 @@ Every tunable default lives here and is exposed in settings. Add a row whenever 
 | performance: matcher on hundreds of open items | under 1 s | A9.8 | covered by the matching suites |
 | history cache | kept until any table behind the numbers changes (`data_version`) or the home day changes | A9.8 | in memory, one copy |
 | scheduled checks | weekly: the ten-year performance check, govulncheck and npm audit | A9.8, A9.9 | CI |
+| confidence ceiling, merchant with no label of yours | 0.5 (model and case memory only) | S18a | `newMerchantCap` in `internal/categorize/suggest.go` |
+| confidence ceiling, merchant that sells across categories | 0.6 (model, case memory and built-in seed rules; rules you wrote or confirmed are not capped) | S18a | `ambiguousCap` |
+| model calibration | Platt scaling fitted at each retrain from 4-fold held-out predictions; identity under 48 labels | S18a | `outOfFoldCalibrator` |
