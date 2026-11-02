@@ -55,16 +55,14 @@ func (s *Service) Proposal(ctx context.Context, txnID string) (ScopeProposal, er
 
 // Confirm accepts the live suggestion on a transaction.
 func (s *Service) Confirm(ctx context.Context, tx *sql.Tx, actor events.Actor, in ReviewInput) (ReviewResult, error) {
-	var cat, source, ruleID sql.NullString
-	var conf float64
-	err := tx.QueryRowContext(ctx, `SELECT category_id, source, confidence, rule_id FROM suggestions WHERE txn_id=$1`, in.TxnID).Scan(&cat, &source, &conf, &ruleID)
-	if err == sql.ErrNoRows || !cat.Valid || cat.String == "" {
-		return ReviewResult{}, fmt.Errorf("%w: there is no suggestion to confirm, choose a category", ErrInvalid)
-	}
+	sg, ok, err := s.Live(ctx, tx, in.TxnID)
 	if err != nil {
 		return ReviewResult{}, err
 	}
-	in.Final, in.Suggested, in.Source, in.Confidence, in.RuleID = cat.String, cat.String, source.String, conf, ruleID.String
+	if !ok {
+		return ReviewResult{}, fmt.Errorf("%w: there is no suggestion to confirm, choose a category", ErrInvalid)
+	}
+	in.Final, in.Suggested, in.Source, in.Confidence, in.RuleID = sg.Category, sg.Category, sg.Source, sg.Confidence, sg.RuleID
 	return s.Review(ctx, tx, actor, in)
 }
 

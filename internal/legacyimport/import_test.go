@@ -308,3 +308,48 @@ func TestLegacyImport_NoLegacySchemaIsAnError(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// The owner may connect SimpleFIN in the new app before running the importer. The legacy accounts are the same bank
+// accounts under the same provider ids, so they must be matched to the accounts the sync already made (and the
+// legacy access URL left alone): the old transactions then join the existing rows by bank id instead of arriving
+// under a second set of accounts that would double every balance and sync twice.
+func TestLegacyImport_ReusesAccountsTheLiveSyncAlreadyCreated(t *testing.T) {
+	db, im := fixture(t)
+	ctx := context.Background()
+	var conn string
+	if err := db.QueryRowContext(ctx, `INSERT INTO connections (access_sealed, budget_key, bridge_host) VALUES ('\x00','live','bridge.example') RETURNING id`).Scan(&conn); err != nil {
+		t.Fatal(err)
+	}
+	var liveA string
+	if err := db.QueryRowContext(ctx, `INSERT INTO accounts (provider, connection_id, provider_account_id, name, institution, kind, subtype) VALUES ('simplefin',$1,'ext-a','Checking (1111)','Credit Union','budget','checking') RETURNING id`, conn).Scan(&liveA); err != nil {
+		t.Fatal(err)
+	}
+	// the same purchase the sync pulled, under the bank's id
+	if _, err := db.ExecContext(ctx, `INSERT INTO raw_transactions (account_id, provider_txn_id, posted_on, amount, description, payee, fingerprint) VALUES ($1,'t1','2026-09-02',-4500,'Withdrawal KROGER 441','KROGER','fp')`, liveA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := im.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var accts, conns, withExt int
+	db.QueryRow(`SELECT count(*) FROM accounts WHERE provider='simplefin' AND provider_account_id='ext-a'`).Scan(&withExt)
+	db.QueryRow(`SELECT count(*) FROM accounts`).Scan(&accts)
+	db.QueryRow(`SELECT count(*) FROM connections`).Scan(&conns)
+	if withExt != 1 {
+		t.Fatalf("the legacy checking account was imported again next to the synced one: %d accounts with that bank id", withExt)
+	}
+	if conns != 1 {
+		t.Fatalf("the legacy access URL was imported as a second connection next to the live one: %d connections", conns)
+	}
+	var rows int
+	db.QueryRow(`SELECT count(*) FROM raw_transactions WHERE provider_txn_id='t1'`).Scan(&rows)
+	if rows != 1 {
+		t.Fatalf("the purchase exists once: %d rows", rows)
+	}
+	var cat string
+	db.QueryRow(`SELECT coalesce(o.category_id,'') FROM raw_transactions r LEFT JOIN transaction_overlays o ON o.raw_txn_id=r.id WHERE r.provider_txn_id='t1'`).Scan(&cat)
+	if cat != "groceries" {
+		t.Fatalf("the legacy label lands on the synced row: %q", cat)
+	}
+	_ = accts
+}

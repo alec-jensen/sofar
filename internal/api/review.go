@@ -171,11 +171,11 @@ func (s *server) finishReview(w http.ResponseWriter, r *http.Request, in reviewB
 
 // liveSuggestion is what the card showed, so a correction records what it corrected.
 func (s *server) liveSuggestion(ctx context.Context, tx *sql.Tx, id string) (cat, source string, conf float64, ruleID string) {
-	var c, so, ru sql.NullString
-	if tx.QueryRowContext(ctx, `SELECT category_id, source, confidence, rule_id FROM suggestions WHERE txn_id=$1`, id).Scan(&c, &so, &conf, &ru) != nil {
+	sg, ok, err := s.Categorize.Live(ctx, tx, id)
+	if err != nil || !ok {
 		return "", "", 0, ""
 	}
-	return c.String, so.String, conf, ru.String
+	return sg.Category, sg.Source, sg.Confidence, sg.RuleID
 }
 
 func (s *server) reviewBatch(w http.ResponseWriter, r *http.Request) {

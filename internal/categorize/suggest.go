@@ -372,6 +372,35 @@ func hasFlag(fs []string, f string) bool {
 	return false
 }
 
+// Live computes the suggestion for one transaction now, from the current rules, labels and model, the same
+// way the review queue does. The stored row in `suggestions` is only refreshed by the nightly job, so it can be
+// missing (a transaction that just synced) or stale (a merchant taught a minute ago); what the user sees on the
+// card, and so what a one-tap confirm must record, is this. ok is false when nothing in the engine has an
+// answer yet (the fallback guess does not count: the user has to choose).
+func (s *Service) Live(ctx context.Context, q events.DBTX, txnID string) (sg Suggestion, ok bool, err error) {
+	set, err := s.loadTxns(ctx, q)
+	if err != nil {
+		return sg, false, err
+	}
+	var t ledger.Txn
+	found := false
+	for _, x := range set.txns {
+		if x.ID == txnID {
+			t, found = x, true
+			break
+		}
+	}
+	if !found {
+		return sg, false, nil
+	}
+	st, err := s.loadState(ctx, q, set)
+	if err != nil {
+		return sg, false, err
+	}
+	sg = s.suggest(t, st)
+	return sg, sg.Source != SourceNone && sg.Category != "", nil
+}
+
 // QueueItem is a transaction waiting for review with its suggestion.
 type QueueItem struct {
 	Txn        ledger.Txn

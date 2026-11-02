@@ -181,6 +181,16 @@ func (x *run) connection() error {
 		x.conn = id
 		return nil
 	}
+	// A SimpleFIN connection made in the new app is the live one. The legacy access URL is the same bank link
+	// under an older claim; importing it too would sync every account twice.
+	var live string
+	if err = x.tx.QueryRowContext(x.ctx, `SELECT id FROM connections WHERE bridge_host <> 'imported' ORDER BY created_at LIMIT 1`).Scan(&live); err == nil {
+		x.conn = live
+		x.rep.Notes = append(x.rep.Notes, "a SimpleFIN connection already exists in the new app, so the legacy access URL was not imported; legacy accounts join the accounts it already synced")
+		return nil
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
 	h := sha256.Sum256([]byte(access.String))
 	err = x.tx.QueryRowContext(x.ctx, `INSERT INTO connections (access_sealed, budget_key, bridge_host) VALUES ($1,$2,'imported') RETURNING id`,
 		[]byte(access.String), hex.EncodeToString(h[:16])).Scan(&x.conn)
@@ -247,6 +257,18 @@ func (x *run) accountsStep() error {
 		provider, pid, conn := "manual", a.id, ""
 		if a.ext != "" && x.conn != "" {
 			provider, pid, conn = "simplefin", a.ext, x.conn
+			// the sync may already have created this bank account: reuse it, never make a second one
+			var have string
+			if err := x.tx.QueryRowContext(x.ctx, `SELECT id FROM accounts WHERE provider='simplefin' AND provider_account_id=$1 ORDER BY created_at LIMIT 1`, a.ext).Scan(&have); err == nil {
+				x.accounts[a.id] = have
+				x.rep.Notes = append(x.rep.Notes, fmt.Sprintf("account %s already exists from the live sync and was reused", a.id))
+				if err = x.remember("account", a.id, have); err != nil {
+					return err
+				}
+				continue
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
 		}
 		var nick any
 		if a.nick.Valid && a.nick.String != "" {
