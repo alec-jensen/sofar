@@ -1,6 +1,6 @@
 module github.com/alec-jensen/sofar
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0

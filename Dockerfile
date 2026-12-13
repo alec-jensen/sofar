@@ -9,7 +9,7 @@ COPY web/public ./public
 COPY internal/normalize/merchants.json /src/internal/normalize/merchants.json
 RUN npm run build
 
-FROM golang:1.26-alpine AS api
+FROM golang:1.26.12-alpine AS api
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

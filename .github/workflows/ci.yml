@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
       - name: gofmt
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
       - name: migrate twice (proves idempotency)
         run: |
           go run ./cmd/sofar migrate up
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - uses: actions/setup-node@v4
@@ -110,6 +110,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
       - name: ten years of data against the A9.8 targets
         run: go test -tags integration ./internal/api -run TestA9_8_TenYearsOfData -count=1 -v -timeout 60m

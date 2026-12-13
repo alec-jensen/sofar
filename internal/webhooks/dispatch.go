@@ -40,6 +40,13 @@ type cursors struct {
 	Started bool      `json:"started"`
 }
 
+// same compares positions. Times are compared as instants: the saved one comes back from JSON and the fresh one
+// from the database, and on a UTC server the two carry different zone values for the same moment, so == would
+// call every quiet minute a change and rewrite the row.
+func (c cursors) same(o cursors) bool {
+	return c.Events == o.Events && c.Alerts == o.Alerts && c.Syncs == o.Syncs && c.Jobs == o.Jobs && c.Started == o.Started && c.Txns.Equal(o.Txns)
+}
+
 func (s *Service) loadCursors(ctx context.Context) cursors {
 	var c cursors
 	var raw []byte
@@ -50,7 +57,7 @@ func (s *Service) loadCursors(ctx context.Context) cursors {
 }
 
 func (s *Service) saveCursors(ctx context.Context, c cursors) error {
-	if s.loadCursors(ctx) == c {
+	if s.loadCursors(ctx).same(c) {
 		return nil // nothing moved: do not write, so a quiet minute leaves the database alone
 	}
 	raw, _ := json.Marshal(c)
