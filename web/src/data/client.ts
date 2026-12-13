@@ -65,6 +65,7 @@ export const del = <T>(path: string, key = newKey()) => request<T>("DELETE", pat
 
 export type Txn = {
   id: string;
+  memo?: string;
   account_id: string;
   date: string;
   amount: number;

@@ -534,6 +534,14 @@ function Detail({ txn, groups, onClose }: { txn: Txn | null; groups: CategoryGro
             </dd>
             <dt>date</dt>
             <dd>{txn.date}</dd>
+            <dt>from your bank</dt>
+            <dd className="bank-text">{txn.description}</dd>
+            {txn.memo && txn.memo !== txn.description && (
+              <>
+                <dt>memo</dt>
+                <dd className="bank-text">{txn.memo}</dd>
+              </>
+            )}
             <dt>category</dt>
             <dd>{CATEGORY_LABEL(txn.category_id, groups)}</dd>
             <dt>month</dt>

@@ -201,6 +201,8 @@ export default function Review() {
                       <div className="review-kind">{t.pending ? "pending transaction" : "new transaction"}</div>
                       <Merchant name={(t.payee || current.group_key || t.description).toLowerCase()} />
                       <h2>{(t.payee || current.group_key || t.description).toLowerCase()}</h2>
+                      {/* the name above is the bank feed's guess; this is what the bank actually wrote */}
+                      {t.description && <p className="footnote bank-text">{t.description}</p>}
                       <div className="review-amount">
                         <Money cents={t.amount} exact />
                       </div>

@@ -84,3 +84,5 @@ kbd { font: inherit; font-size: 12px; padding: 2px 7px; border-radius: 8px; back
   .ui-card { padding: 18px; }
   .toasts .toast { font-size: 13px; }
 }
+/* bank strings are long and unbroken: let them wrap, in the case the bank wrote them */
+.bank-text { overflow-wrap: anywhere; text-transform: none; }
