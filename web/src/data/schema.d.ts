@@ -1847,6 +1847,13 @@ export interface components {
             currency: string;
             kind: components["schemas"]["AccountKind"];
             active: boolean;
+            /**
+             * Format: int64
+             * @description latest balance on file in cents
+             */
+            balance: number | null;
+            /** Format: date-time */
+            balance_as_of: string | null;
         };
         TransactionPart: {
             /** Format: int64 */

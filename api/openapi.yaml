@@ -4679,7 +4679,7 @@ components:
     Account:
       type: object
       additionalProperties: false
-      required: [id, provider, name, display_name, institution, mask, currency, kind, active]
+      required: [id, provider, name, display_name, institution, mask, currency, kind, active, balance, balance_as_of]
       properties:
         id: { type: string, format: uuid }
         provider: { type: string }
@@ -4690,6 +4690,8 @@ components:
         currency: { type: string }
         kind: { $ref: "#/components/schemas/AccountKind" }
         active: { type: boolean }
+        balance: { type: integer, format: int64, nullable: true, description: latest balance on file in cents }
+        balance_as_of: { type: string, format: date-time, nullable: true }
     TransactionPart:
       type: object
       additionalProperties: false

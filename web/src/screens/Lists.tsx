@@ -117,7 +117,7 @@ export function Bills() {
 
 // ---- accounts and data health ----
 
-type Account = { id: string; name: string; display_name: string; institution: string; mask: string; kind: string; active: boolean };
+type Account = { id: string; name: string; display_name: string; institution: string; mask: string; kind: string; active: boolean; balance?: number | null; balance_as_of?: string | null };
 type Conn = { id: string; status: string; last_ok_at: string | null; last_error: string; stale: boolean; needs_reclaim: boolean; backfill_in_progress: boolean; requests_remaining: number; next_manual_sync: string | null; manual_used_today: number; manual_cap: number };
 
 const KINDS = [
@@ -239,6 +239,7 @@ export function Accounts() {
                       </span>
                       <span className={`pill ${x.kind === "budget" ? "income" : "pending"}`}>{KINDS.find((k) => k.id === x.kind)?.label ?? x.kind}</span>
                     </div>
+                    <strong className="account-balance">{x.balance === null || x.balance === undefined ? "no balance yet" : <Money cents={x.balance} exact />}</strong>
                     <label className="account-rename">
                       <span>what it is</span>
                       <select
@@ -256,6 +257,12 @@ export function Accounts() {
                         ))}
                       </select>
                     </label>
+                    {x.balance_as_of && (
+                      <div className="account-foot">
+                        <span className="status-dot" />
+                        balance as of {new Date(x.balance_as_of).toLocaleDateString()}
+                      </div>
+                    )}
                   </section>
                 );
               })}

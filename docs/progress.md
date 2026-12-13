@@ -224,3 +224,6 @@ Update at the end of every work session. Newest entry first.
 - `main` pushed (4c52d45); CI green on go, web, security and migrations (perf is weekly).
 - Fixed on the way: vulnerable web dev dependencies (`@testing-library/dom` added explicitly, a peer the tests need), go-jose 4.1.6, Go pinned to 1.26.12 (go.mod, Dockerfile; CI reads go.mod), a date-dependent categorize test, the webhook cursor comparing times with `==` (it rewrote a settings row every run on a UTC server), and CI integration packages now run one at a time to stay under Postgres's connection limit.
 - Work is now tracked in Level, project SOF. The server has not been updated yet (SOF-1).
+
+### 2026-12-12: balances on the accounts screen (Claude Sonnet 5.5)
+- `GET /accounts` now carries each account's latest balance and when it was taken (null when none). The accounts screen and the home accounts card show it for every account (SOF-10). Not pushed, and not checked visually.

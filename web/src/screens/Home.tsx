@@ -21,7 +21,7 @@ type Owed = { receivables: { status: string; amount: number; received: number }[
 type Conn = { id: string; status: string; stale: boolean; needs_reclaim: boolean; last_ok_at: string | null; last_error: string };
 type RecItem = { id: string; kind: string; name: string; amount: number; next_date: string | null; ended_on: string | null };
 type Goal = { id: string; name: string; target: number; balance: number; done: boolean; paused: boolean };
-type Account = { id: string; name: string; display_name: string; institution: string; kind: string };
+type Account = { id: string; name: string; display_name: string; institution: string; kind: string; balance?: number | null };
 
 const monthLabel = (ym: string, long = true) => {
   const [y, m] = ym.split("-").map(Number);
@@ -341,10 +341,10 @@ export default function Home() {
                         <span>accounts</span>
                         <small>{accts.data.items.length === 1 ? "1 connected" : `${accts.data.items.length} connected`}</small>
                       </span>
-                      {accts.data.items.slice(0, 3).map((a) => (
+                      {accts.data.items.map((a) => (
                         <span className="reference-bill" key={a.id}>
                           <span>{(a.display_name || a.name).toLowerCase()}</span>
-                          <span>{a.institution ? a.institution.toLowerCase() : a.kind === "budget" ? "in the plan" : a.kind.replace("_", " ")}</span>
+                          <span>{a.balance === null || a.balance === undefined ? "no balance yet" : <Money cents={a.balance} exact />}</span>
                         </span>
                       ))}
                     </button>

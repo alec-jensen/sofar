@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -122,10 +123,13 @@ type accountDTO struct {
 	Currency    string `json:"currency"`
 	Kind        string `json:"kind"`
 	Active      bool   `json:"active"`
+	// what the bank (or the last balance on file) said, and when; null when there is none
+	Balance     *int64     `json:"balance"`
+	BalanceAsOf *time.Time `json:"balance_as_of"`
 }
 
 func toAccountDTO(a accounts.Account) accountDTO {
-	return accountDTO{a.ID, a.Provider, a.Name, a.DisplayName(), a.Institution, a.Mask, a.Currency, a.Kind, a.Active}
+	return accountDTO{ID: a.ID, Provider: a.Provider, Name: a.Name, DisplayName: a.DisplayName(), Institution: a.Institution, Mask: a.Mask, Currency: a.Currency, Kind: a.Kind, Active: a.Active}
 }
 
 func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
@@ -134,9 +138,39 @@ func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// the newest balance per account, whatever kind it is
+	rows, err := s.DB.QueryContext(r.Context(), `SELECT DISTINCT ON (account_id) account_id::text, balance, coalesce(balance_date, pulled_at)
+		FROM balance_snapshots WHERE balance IS NOT NULL ORDER BY account_id, pulled_at DESC, id DESC`)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	defer rows.Close()
+	type snap struct {
+		balance int64
+		at      time.Time
+	}
+	latest := map[string]snap{}
+	for rows.Next() {
+		var id string
+		var b snap
+		if err = rows.Scan(&id, &b.balance, &b.at); err != nil {
+			s.fail(w, err)
+			return
+		}
+		latest[id] = b
+	}
+	if err = rows.Err(); err != nil {
+		s.fail(w, err)
+		return
+	}
 	out := make([]accountDTO, 0, len(list))
 	for _, a := range list {
-		out = append(out, toAccountDTO(a))
+		d := toAccountDTO(a)
+		if b, ok := latest[a.ID]; ok {
+			d.Balance, d.BalanceAsOf = &b.balance, &b.at
+		}
+		out = append(out, d)
 	}
 	httpx.Respond(w, map[string]any{"items": out})
 }
