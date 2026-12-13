@@ -4,7 +4,7 @@ import { post, patch, del, type CategoryGroup, type Txn } from "../data/client";
 import { bump } from "../data/sync";
 import Split from "./Split";
 import { ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
-import { TxRow } from "./TxRow";
+import { TxRow, txnName } from "./TxRow";
 import { Async, CATEGORY_LABEL, Card, Chip, Empty, Money, Page, Sheet, Status, useToast } from "../app/ui";
 
 // ---- bills and subscriptions ----
@@ -524,7 +524,7 @@ function Detail({ txn, groups, onClose }: { txn: Txn | null; groups: CategoryGro
   const [splitting, setSplitting] = useState(false);
   const dbg = useResource<Debug>(txn ? `/debug/rules/${txn.id}` : null);
   return (
-    <Sheet title={txn ? txn.payee || txn.description : ""} open={!!txn} onClose={onClose}>
+    <Sheet title={txn ? txnName(txn) : ""} open={!!txn} onClose={onClose}>
       {txn && (
         <div className="stack">
           <dl className="kv">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, del, get, post, type CategoryGroup, type Txn } from "../data/client";
+import { txnName } from "./TxRow";
 import { useResource } from "../data/useResource";
 import { bump } from "../data/sync";
 import { CATEGORY_LABEL, Card, Chip, Empty, Money, Page, Sheet, useToast } from "../app/ui";
@@ -208,9 +209,9 @@ export default function Search({ initial = "" }: { initial?: string }) {
               <ul className="list">
                 {res.items.map((t) => (
                   <li key={t.id}>
-                    <input type="checkbox" aria-label={`select ${t.payee || t.description}`} checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+                    <input type="checkbox" aria-label={`select ${txnName(t)}`} checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
                     <div className="grow">
-                      <b>{t.payee || t.description}</b>
+                      <b>{txnName(t)}</b>
                       <p className="muted">
                         {t.date} · {CATEGORY_LABEL(t.category_id, groups)}
                         {t.tags?.length ? " · " + t.tags.join(", ") : ""}

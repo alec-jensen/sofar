@@ -16,9 +16,18 @@ export function Merchant({ name }: { name: string }) {
   );
 }
 
+/**
+ * What to call a transaction. The bank feed's payee is a guess, and for a stock trade it names the company whose
+ * shares moved ("McDonald's"), so trades are titled with what the bank wrote.
+ */
+export function txnName(t: { payee?: string; description: string }) {
+  if (/^\s*(you\s+(bought|sold)|reinvestment)\b/i.test(t.description)) return t.description.replace(/\s*\(cash\)\s*$/i, "").toLowerCase();
+  return t.payee || t.description;
+}
+
 /** One transaction in the old history row: icon, name with its account line, category pill, amount. */
 export function TxRow({ t, groups, onOpen }: { t: Txn; groups: Groups; onOpen?: (t: Txn) => void }) {
-  const name = t.payee || t.description;
+  const name = txnName(t);
   const status = t.pending ? "processing at the bank" : t.reviewed ? "" : "needs review";
   const label = t.pending ? "processing" : !t.reviewed ? "needs review" : CATEGORY_LABEL(t.category_id, groups);
   const inflow = t.amount > 0;

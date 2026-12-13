@@ -73,6 +73,9 @@ func longest(normalized string, entries []merchantEntry) (merchantEntry, bool) {
 // LookupMerchant finds the default category for spending at a merchant: known
 // merchants first, then descriptive keywords. The longest matching phrase wins.
 func LookupMerchant(name string) (sub, canonical string, ok bool) {
+	if IsTrade(name) {
+		return "", "", false // buying a company's stock is not shopping there
+	}
 	n := Normalize(name)
 	if m, found := longest(n, Directory.Merchants); found {
 		return m.Sub, m.Name, true

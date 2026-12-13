@@ -3,7 +3,7 @@ import { Celebrate } from "../play/Celebrate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, CheckCheck } from "lucide-react";
 import { navigate } from "../app/router";
-import { Merchant, dateLabel } from "./TxRow";
+import { Merchant, dateLabel, txnName } from "./TxRow";
 import { useSwipeCard } from "../useSwipeCard";
 import { useResource } from "../data/useResource";
 import { newKey, post, type CategoryGroup, type QueueItem } from "../data/client";
@@ -199,8 +199,8 @@ export default function Review() {
                     </span>
                     <div className="review-card card" data-testid="review-card" data-phase={swipe.phase} {...swipe.handlers}>
                       <div className="review-kind">{t.pending ? "pending transaction" : "new transaction"}</div>
-                      <Merchant name={(t.payee || current.group_key || t.description).toLowerCase()} />
-                      <h2>{(t.payee || current.group_key || t.description).toLowerCase()}</h2>
+                      <Merchant name={txnName(t).toLowerCase()} />
+                      <h2>{txnName(t).toLowerCase()}</h2>
                       {/* the name above is the bank feed's guess; this is what the bank actually wrote */}
                       {t.description && <p className="footnote bank-text">{t.description}</p>}
                       <div className="review-amount">
@@ -241,7 +241,7 @@ export default function Review() {
                       {sameMerchant.length > 0 && <p className="review-note">{sameMerchant.length} more from this merchant are waiting</p>}
                       {sameMerchant.length > 0 && sg && (
                         <button className="text-button review-batch" onClick={batch} data-h="tap">
-                          confirm all {sameMerchant.length + 1} from {(t.payee || current.group_key || t.description).toLowerCase()}
+                          confirm all {sameMerchant.length + 1} from {txnName(t).toLowerCase()}
                         </button>
                       )}
                       {items.length > 1 && (

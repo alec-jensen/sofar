@@ -69,6 +69,16 @@ var (
 	reLongNum = regexp.MustCompile(`\b\d{6,}\b`)
 )
 
+// TradeKey is the one merchant key for buying and selling securities.
+const TradeKey = "investment trade"
+
+// Brokerage activity names the company whose shares moved ("YOU SOLD MCDONALD S CORP (MCD)"). Matching that
+// name against the merchant directory would file a stock sale under dining, so trades are their own merchant.
+var reTrade = regexp.MustCompile(`(?i)^\s*(you\s+(bought|sold)|reinvestment)\b`)
+
+// IsTrade reports whether a bank description is a securities trade.
+func IsTrade(description string) bool { return reTrade.MatchString(description) }
+
 // Clean breaks a bank description into merchant name, key, processor and store number.
 func Clean(raw string) Cleaned {
 	if c, ok := cleanCache.get(raw); ok {
@@ -109,6 +119,10 @@ func (c *memo) put(k string, v Cleaned) {
 func clean(raw string) Cleaned {
 	s := Sanitize(raw)
 	c := Cleaned{Raw: s}
+	if IsTrade(s) {
+		c.Name, c.Key = "Investment trade", TradeKey
+		return c
+	}
 	for _, p := range processors {
 		if p.re.MatchString(s) {
 			s = p.re.ReplaceAllString(s, "")
