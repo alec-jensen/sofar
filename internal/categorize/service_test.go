@@ -198,6 +198,8 @@ func TestS18a_ShadowedRuleDetected(t *testing.T) {
 
 func TestS18a_E6_LowPrecisionAutoDemoted(t *testing.T) {
 	e := setup(t)
+	// "stale" is measured from now, so pin now near the fixture purchase or the live rule ages out too
+	e.svc.Now = func() time.Time { return time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC) }
 	ctx := context.Background()
 	e.buy("TORCHYS TACOS #12", "2026-09-01", 1500, "", false)
 	r := rule("dining_out", "torchys")
