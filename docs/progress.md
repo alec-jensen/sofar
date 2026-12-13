@@ -219,3 +219,8 @@ Update at the end of every work session. Newest entry first.
 - **Date time bombs in tests and one clock inconsistency in code.** Today is later than the dates the tests were written for. `notifications_sent.sent_at` was stamped by the database clock while the one-push-a-day rule compared it with the injected clock (alerts, grove notes); it now uses the injected clock. Several API tests set one service's clock while other services had copied the real one at construction; those tests now align them.
 - The web suite (79 tests) and production build pass.
 - **Audit follow-ups (spec-auditor, no blocking findings, budget math untouched):** a settled row with no usable date is kept on the day it was first filed and no longer moves with each pull; rows with no provider id, and repeats within one response, are left out and counted in the sync result (`Skipped`) so a sync that dropped something says so. Stripping NUL bytes from stored text is deliberate (Postgres cannot store them) and means the original bytes are not kept. The twin pairing is filed as A-012 for the owner to decide.
+
+### 2026-12-12: pre-deploy pass (Claude Sonnet 5.5)
+- `main` pushed (4c52d45); CI green on go, web, security and migrations (perf is weekly).
+- Fixed on the way: vulnerable web dev dependencies (`@testing-library/dom` added explicitly, a peer the tests need), go-jose 4.1.6, Go pinned to 1.26.12 (go.mod, Dockerfile; CI reads go.mod), a date-dependent categorize test, the webhook cursor comparing times with `==` (it rewrote a settings row every run on a UTC server), and CI integration packages now run one at a time to stay under Postgres's connection limit.
+- Work is now tracked in Level, project SOF. The server has not been updated yet (SOF-1).
